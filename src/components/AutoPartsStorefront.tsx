@@ -21,7 +21,6 @@ import type {
 import type { AuthUser } from "./AuthModal";
 import type { CartItem } from "./CartDrawer";
 import { PartCard } from "./PartCard";
-import { PondRipple } from "./PondRipple";
 
 const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
 const CartDrawer = dynamic(() => import("./CartDrawer").then((m) => m.CartDrawer), { ssr: false });
@@ -731,11 +730,12 @@ export function AutoPartsStorefront({
             id="vehicle-selector"
           >
             <div
-              className={`relative w-full min-h-[640px] flex items-center justify-center py-14 md:py-20 overflow-hidden ${darkMode ? "bg-[#09090B]" : "bg-[#F7F8FC]"
+              className={`relative w-full min-h-[640px] flex items-center justify-center py-14 md:py-20 overflow-hidden ${darkMode
+                ? "bg-[#09090B]"
+                : "bg-gradient-to-b from-[#F4F6FF] via-[#F8FAFC] to-[#FFFFFF]"
                 }`}
             >
-              <PondRipple />
-              <div className="absolute inset-0 z-0">
+              <div className="absolute inset-0 z-0 pointer-events-none">
                 <Image
                   src={HERO_IMAGE}
                   alt="High Performance Vehicle"
@@ -744,18 +744,25 @@ export function AutoPartsStorefront({
                   sizes="100vw"
                   className={`object-cover object-center ${darkMode
                     ? "opacity-55 brightness-110 contrast-110"
-                    : "opacity-45 contrast-110"
+                    : "opacity-10 brightness-110 saturate-50"
                     }`}
                 />
-                <div
-                  className={`absolute inset-0 ${darkMode ? "bg-[#09090B]/55" : "bg-[#F7F8FC]/40"
-                    }`}
-                />
+                {darkMode ? (
+                  <div className="absolute inset-0 bg-[#09090B]/55" />
+                ) : (
+                  <>
+                    <div className="absolute inset-0 hero-engineering-grid" />
+                    <div className="absolute -top-28 left-1/4 w-[480px] h-[480px] rounded-full bg-[#8270F5]/20 blur-3xl" />
+                    <div className="absolute -bottom-32 right-1/4 w-[440px] h-[440px] rounded-full bg-[#11B7A3]/18 blur-3xl" />
+                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.68)_0%,rgba(248,250,252,0.22)_68%,transparent_100%)]" />
+                  </>
+                )}
               </div>
 
               <div className="relative z-10 max-w-[1440px] w-full mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop flex flex-col items-center text-center">
                 <h1
-                  className={`font-headline-lg text-4xl lg:text-5xl tracking-tight font-bold leading-tight max-w-3xl mb-space-xs ${darkMode ? "text-white" : "text-[#022457]"
+                  style={{ fontFamily: 'var(--font-poppins), "Poppins", sans-serif' }}
+                  className={`font-display-hero text-4xl sm:text-5xl lg:text-[56px] tracking-tight font-bold leading-[1.12] max-w-4xl mb-space-xs ${darkMode ? "text-white" : "text-[#022457]"
                     }`}
                 >
                   The Right Parts.{" "}
@@ -764,7 +771,7 @@ export function AutoPartsStorefront({
                   </span>
                 </h1>
                 <p
-                  className={`text-base max-w-2xl leading-relaxed mb-10 ${darkMode ? "text-slate-300" : "text-[#64748B]"
+                  className={`text-base max-w-2xl leading-relaxed mb-10 ${darkMode ? "text-slate-300" : "text-[#334155]"
                     }`}
                 >
                   Genuine OEM and certified aftermarket replacement parts for
@@ -774,9 +781,9 @@ export function AutoPartsStorefront({
 
                 {/* Glassmorphic Vehicle Search Panel */}
                 <div
-                  className={`w-full max-w-6xl mt-2 backdrop-blur-md rounded-2xl border p-7 md:p-10 shadow-xl text-left ${darkMode
-                    ? "bg-[#141417]/90 border-[#27272A]"
-                    : "bg-white/95 border-[#E2E8F0]"
+                  className={`w-full max-w-6xl mt-2 backdrop-blur-md rounded-2xl border p-7 md:p-10 text-left ${darkMode
+                    ? "bg-[#141417]/90 border-[#27272A] shadow-xl"
+                    : "bg-white/95 border-slate-200/90 shadow-[0_20px_50px_rgba(2,36,87,0.08)]"
                     }`}
                 >
                   <div
