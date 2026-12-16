@@ -8,11 +8,12 @@
   --color-surface-container: #E2E8F0;
   --color-surface-container-high: #CBD5E1;
   --color-surface-container-highest: #94A3B8;
-  --color-chassis-navy: #1E293B;
-  --color-chassis-dark: #0F172A;
-  --color-primary: #2563EB;
-  --color-primary-hover: #1D4ED8;
-  --color-on-surface: #0F172A;
+  --color-chassis-navy: #062B66;
+  --color-chassis-dark: #022457;
+  --color-primary: #8270F5;
+  --color-primary-hover: #6D5AE6;
+  --color-accent: #11B7A3;
+  --color-on-surface: #022457;
   --color-on-surface-variant: #475569;
   --color-secondary: #64748B;
   --color-outline: #94A3B8;
@@ -44,7 +45,7 @@
     margin: 0;
     padding: 0;
     background-color: #F8FAFC;
-    color: #0F172A;
+    color: #022457;
   }
 
   body {
@@ -71,4 +72,206 @@
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+@keyframes pond-ripple {
+  0% {
+    transform: translate(-50%, -50%) scale(0.15);
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0;
+  }
+}
+
+.animate-pond-ripple {
+  animation: pond-ripple 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pond-ripple {
+    animation: none;
+    opacity: 0;
+  }
+}
+
+.liquid-glass-btn,
+.liquid-glass-btn-primary {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px !important;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    rgba(255, 255, 255, 0.14) 100%
+  );
+  backdrop-filter: blur(12px) saturate(180%);
+  -webkit-backdrop-filter: blur(12px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.8),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.45),
+    inset 0 0 14px rgba(255, 255, 255, 0.16),
+    0 8px 20px rgba(2, 36, 87, 0.18),
+    0 2px 6px rgba(0, 0, 0, 0.08);
+  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+}
+
+.liquid-glass-btn:hover,
+.liquid-glass-btn-primary:hover {
+  transform: translateY(-1px);
+  color: #ffffff;
+  border-color: rgba(130, 112, 245, 0.8);
+  background: linear-gradient(
+    135deg,
+    rgba(130, 112, 245, 0.9) 0%,
+    rgba(17, 183, 163, 0.82) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.7),
+    inset 0 -1.5px 2px rgba(255, 255, 255, 0.35),
+    0 12px 28px rgba(130, 112, 245, 0.42);
+}
+
+.liquid-glass-btn:active,
+.liquid-glass-btn-primary:active {
+  transform: translateY(0) scale(0.98);
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: -400px 0;
+  }
+  100% {
+    background-position: 400px 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.55) 25%,
+    rgba(241, 245, 249, 0.95) 50%,
+    rgba(226, 232, 240, 0.55) 75%
+  );
+  background-size: 800px 100%;
+  animation: skeleton-shimmer 1.4s infinite linear;
+}
+
+@keyframes brand-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.brand-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: brand-marquee 26s linear infinite;
+}
+
+.brand-marquee-wrap:hover .brand-marquee-track {
+  animation-play-state: paused;
+}
+
+.brand-marquee-fade {
+  mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, black 8%, black 92%, transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brand-marquee-track {
+    animation: none;
+    flex-wrap: wrap;
+    width: auto;
+    justify-content: center;
+  }
+}
+
+/* Global Dark Mode overrides (Black & Gray theme toggled via html.dark; Thriio #8270F5/#11B7A3 on hover) */
+html.dark body {
+  background-color: #09090b;
+  color: #fafafa;
+}
+
+html.dark header,
+html.dark footer,
+html.dark .bg-\[\#022457\],
+html.dark .bg-\[\#F8FAFC\] {
+  background-color: #09090b !important;
+}
+
+html.dark .bg-\[\#062B66\],
+html.dark .bg-\[\#062B66\]\/70,
+html.dark .bg-\[\#062B66\]\/95,
+html.dark .bg-\[\#022457\]\/90,
+html.dark .bg-\[\#F1F5F9\] {
+  background-color: #141417 !important;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/90 {
+  background-color: #18181b !important;
+}
+
+html.dark .bg-slate-800\/60,
+html.dark .bg-slate-800\/80,
+html.dark .bg-slate-900\/80 {
+  background-color: #18181b !important;
+}
+
+html.dark .text-\[\#022457\],
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: #fafafa !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-300,
+html.dark .text-slate-200 {
+  color: #d4d4d8 !important;
+}
+
+html.dark .text-slate-500,
+html.dark .text-slate-400 {
+  color: #a1a1aa !important;
+}
+
+html.dark .border-slate-800,
+html.dark .border-slate-700,
+html.dark .border-slate-700\/60,
+html.dark .border-slate-700\/80,
+html.dark .border-slate-200,
+html.dark .border-slate-300,
+html.dark .border-slate-100 {
+  border-color: #27272a !important;
+}
+
+html.dark .liquid-glass-btn-primary {
+  color: #ffffff !important;
+}
+
+html.dark .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(39, 39, 42, 0.5) 25%,
+    rgba(63, 63, 70, 0.7) 50%,
+    rgba(39, 39, 42, 0.5) 75%
+  );
+  background-size: 800px 100%;
+}
+
+/* Mobile scrolling optimization: avoid dozens of simultaneous GPU backdrop-filter passes */
+@media (max-width: 640px) {
+  #oem-catalogue .liquid-glass-btn-primary,
+  #catalogue .backdrop-blur-md {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
 }

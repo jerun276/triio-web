@@ -8,6 +8,15 @@ export interface SystemCategory {
   image: string;
 }
 
+export interface PartFitment {
+  make_id: string;
+  make_name: string;
+  model_id: string;
+  model_name: string;
+  year_from: number;
+  year_to: number | null;
+}
+
 export interface Part {
   id: string;
   sku: string;
@@ -15,16 +24,20 @@ export interface Part {
   brand: string;
   name: string;
   category: string;
+  categoryId?: string;
   system: Exclude<SystemGroup, "All Systems">;
   price: number;
-  originalPrice: number;
-  discountPercent: number;
-  rating: number;
-  reviewsCount: number;
+  currency?: string;
+  condition?: "new" | "used" | "refurbished";
+  originalPrice?: number;
+  discountPercent?: number;
+  rating?: number;
+  reviewsCount?: number;
   inStock: boolean;
   dispatchTime: string;
   image: string;
   compatibleMakes: string[];
+  fits?: PartFitment[];
   specs: Record<string, string>;
   description: string;
 }
@@ -39,8 +52,7 @@ export interface Review {
   rating: number;
 }
 
-export const HERO_IMAGE =
-  "https://lh3.googleusercontent.com/aida/ALJJyrDwWR_vD2Gz6a8fhpE6tPnJ6FfY0a2fKHfuRFwy8YycFxB9yscMPRaZ0q3XnuhSN0TjXoC-fQ16V4XSd6ujur9SaBj_mZRRR2r-g5Ay-_DRU5QddDta4WVlofSbFiDLueILKcg-uAB7yjaUU-6FQEdpEhjZBIwCBYPyLODaRPUf2bapyJMK48w0y8myLYOU5kDDa8BjQGrza3a4sIKxH9oluYB6Fxg4MCtoXRaILlsatw";
+export const HERO_IMAGE = "/hero-car.jpg";
 
 export const BRAND_MARQUES = [
   "PEUGEOT",

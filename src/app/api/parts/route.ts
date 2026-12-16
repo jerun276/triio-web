@@ -1,34 +1,72 @@
 import { NextRequest, NextResponse } from "next/server";
-import { OEM_PARTS } from "@/data/parts";
+import {
+  backendFetch,
+  mapBackendCardToPart,
+  type BackendListingCard,
+} from "@/lib/backend";
 
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;
-  const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
-  const category = searchParams.get("category")?.trim().toLowerCase() ?? "";
-  const system = searchParams.get("system")?.trim().toLowerCase() ?? "";
-  const make = searchParams.get("make")?.trim().toLowerCase() ?? "";
+  const sp = new URLSearchParams();
 
-  const filtered = OEM_PARTS.filter((part) => {
-    if (category && part.category.toLowerCase() !== category) return false;
-    if (
-      system &&
-      system !== "all systems" &&
-      part.system.toLowerCase() !== system
-    ) {
-      return false;
-    }
-    if (make && !part.compatibleMakes.includes(make)) return false;
-    if (q) {
-      const haystack = [part.name, part.brand, part.sku, part.oemRef, part.category]
-        .join(" ")
-        .toLowerCase();
-      if (!haystack.includes(q)) return false;
-    }
-    return true;
-  });
+  const q = searchParams.get("q")?.trim();
+  const categoryId =
+    searchParams.get("category_id")?.trim() ||
+    searchParams.get("category")?.trim();
+  const makeId =
+    searchParams.get("make_id")?.trim() || searchParams.get("make")?.trim();
+  const modelId = searchParams.get("model_id")?.trim();
+  const year = searchParams.get("year")?.trim();
+  const condition = searchParams.get("condition")?.trim();
+  const sort = searchParams.get("sort")?.trim();
+  const page = searchParams.get("page")?.trim();
+  const pageSize = searchParams.get("page_size")?.trim();
 
-  return NextResponse.json({
-    parts: filtered,
-    total: filtered.length,
-  });
+  if (q) sp.set("q", q);
+  if (categoryId) sp.set("category_id", categoryId);
+  if (makeId) sp.set("make_id", makeId);
+  if (modelId) sp.set("model_id", modelId);
+  if (year) sp.set("year", year);
+  if (condition) sp.set("condition", condition);
+  if (sort) sp.set("sort", sort);
+  if (page) sp.set("page", page);
+  if (pageSize) sp.set("page_size", pageSize);
+
+  try {
+    const res = await backendFetch(`/search/listings?${sp.toString()}`);
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      return NextResponse.json(
+        {
+          parts: [],
+          total: 0,
+          error: errBody.message || `Backend error (${res.status})`,
+        },
+        { status: res.status }
+      );
+    }
+
+    const data: {
+      items: BackendListingCard[];
+      total: number;
+      page: number;
+      page_size: number;
+    } = await res.json();
+
+    return NextResponse.json({
+      parts: data.items.map(mapBackendCardToPart),
+      total: data.total,
+      page: data.page,
+      page_size: data.page_size,
+    });
+  } catch {
+    return NextResponse.json(
+      {
+        parts: [],
+        total: 0,
+        error: "Unable to reach backend API at BACKEND_API_URL.",
+      },
+      { status: 502 }
+    );
+  }
 }

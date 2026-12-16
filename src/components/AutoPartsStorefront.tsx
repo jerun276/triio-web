@@ -1,6 +1,9 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import dynamic from "next/dynamic";
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   BRAND_MARQUES,
   HERO_IMAGE,
@@ -10,10 +13,25 @@ import {
   type Part,
   type SystemGroup,
 } from "@/data/parts";
-import { PartDetailModal } from "./PartDetailModal";
+import type {
+  BackendCategory,
+  BackendMake,
+  BackendModel,
+} from "@/lib/backend";
+import type { AuthUser } from "./AuthModal";
+import type { CartItem } from "./CartDrawer";
+import { PartCard } from "./PartCard";
+import { PondRipple } from "./PondRipple";
+
+const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), { ssr: false });
+const CartDrawer = dynamic(() => import("./CartDrawer").then((m) => m.CartDrawer), { ssr: false });
+const PartDetailModal = dynamic(() => import("./PartDetailModal").then((m) => m.PartDetailModal), { ssr: false });
 
 interface AutoPartsStorefrontProps {
   initialParts: Part[];
+  initialMakes?: BackendMake[];
+  initialCategories?: BackendCategory[];
+  backendConnected?: boolean;
 }
 
 const SYSTEM_TABS: SystemGroup[] = [
@@ -23,13 +41,66 @@ const SYSTEM_TABS: SystemGroup[] = [
   "Electrical",
 ];
 
+const UI_COPY = {
+  EN: {
+    delivery: "Fast Express Delivery across Europe • 24/48h",
+    certified: "100% Certified OEM Parts",
+    returns: "30-Day Hassle-Free Returns",
+    searchPlaceholder: "Search by OEM reference or vehicle registration / VIN...",
+    orders: "Orders",
+    account: "Account",
+    seller: "Seller",
+    signIn: "Sign In",
+    navHome: "Home",
+    navParts: "Car Parts",
+    catalogueTitle: "Official Parts & Systems",
+    exploreParts: "Explore parts",
+  },
+  FR: {
+    delivery: "Livraison Express en Europe • 24/48h",
+    certified: "100% Pièces OEM Certifiées",
+    returns: "Retours gratuits sous 30 jours",
+    searchPlaceholder: "Rechercher par référence OEM ou immatriculation / VIN...",
+    orders: "Commandes",
+    account: "Compte",
+    seller: "Vendeur",
+    signIn: "Connexion",
+    navHome: "Accueil",
+    navParts: "Pièces Auto",
+    catalogueTitle: "Pièces & Systèmes Officiels",
+    exploreParts: "Voir les pièces",
+  },
+} as const;
+
+const CATEGORY_ICON_RULES: Array<[RegExp, string]> = [
+  [/brake|braking/, "tire_repair"],
+  [/engine|timing/, "settings"],
+  [/suspension/, "car_repair"],
+  [/filter|filtration/, "filter_alt"],
+  [/light/, "lightbulb"],
+  [/electric/, "bolt"],
+];
+
+function getCategoryIcon(slug: string): string {
+  const normalized = slug.toLowerCase();
+  const match = CATEGORY_ICON_RULES.find(([pattern]) => pattern.test(normalized));
+  return match ? match[1] : "precision_manufacturing";
+}
+
 export function AutoPartsStorefront({
   initialParts,
+  initialMakes = [],
+  initialCategories = [],
+  backendConnected = true,
 }: AutoPartsStorefrontProps) {
   const [lang, setLang] = useState<"EN" | "FR">("EN");
+  const [darkMode, setDarkMode] = useState(false);
   const [vehicleTab, setVehicleTab] = useState<"car" | "vin">("car");
-  const [selectedMake, setSelectedMake] = useState("bmw");
-  const [selectedModel, setSelectedModel] = useState("g26");
+  const [makes] = useState<BackendMake[]>(initialMakes);
+  const [models, setModels] = useState<BackendModel[]>([]);
+  const [categories] = useState<BackendCategory[]>(initialCategories);
+  const [selectedMake, setSelectedMake] = useState("");
+  const [selectedModel, setSelectedModel] = useState("");
   const [selectedYear, setSelectedYear] = useState("2024");
   const [selectedEngine, setSelectedEngine] = useState("420d");
   const [plateInput, setPlateInput] = useState("");
@@ -43,33 +114,151 @@ export function AutoPartsStorefront({
   const [filterLabel, setFilterLabel] = useState("Certified OEM Manufacturers");
 
   const [wishlist, setWishlist] = useState<string[]>([]);
-  const [cartCount, setCartCount] = useState(2);
-  const [cartTotal, setCartTotal] = useState(149.0);
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [cartTotalCents, setCartTotalCents] = useState(0);
+  const [cartCurrency, setCartCurrency] = useState("EUR");
   const [selectedSku, setSelectedSku] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const [sortBy, setSortBy] = useState<"newest" | "price_asc" | "price_desc">("newest");
+  const [compareParts, setCompareParts] = useState<Part[]>([]);
+  const [compareOpen, setCompareOpen] = useState(false);
   const [newsletterEmail, setNewsletterEmail] = useState("");
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
 
+  const cartCount = cartItems.length;
+  const cartTotal = cartTotalCents / 100;
+  const ui = UI_COPY[lang];
+
+  async function refreshCart() {
+    try {
+      const res = await fetch("/api/cart");
+      if (res.ok) {
+        const data: {
+          items: CartItem[];
+          total_cents: number;
+          currency: string;
+        } = await res.json();
+        setCartItems(data.items);
+        setCartTotalCents(data.total_cents);
+        setCartCurrency(data.currency || "EUR");
+      } else if (res.status === 401) {
+        setCartItems([]);
+        setCartTotalCents(0);
+      }
+    } catch {
+      // ignore network error
+    }
+  }
+
+  async function refreshWishlist() {
+    try {
+      const res = await fetch("/api/wishlist");
+      if (res.ok) {
+        const data: { items: Array<{ listing_id: string }> } = await res.json();
+        const ids = data.items.map((i) => i.listing_id);
+        setWishlist(ids);
+        try {
+          window.localStorage.setItem("triio_wishlist", JSON.stringify(ids));
+        } catch {
+          // ignore storage errors
+        }
+      }
+    } catch {
+      // ignore network error
+    }
+  }
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("triio_theme");
+      if (saved === "dark") {
+        document.documentElement.classList.add("dark");
+        queueMicrotask(() => setDarkMode(true));
+      }
+      const rawWishlist = window.localStorage.getItem("triio_wishlist");
+      if (rawWishlist) {
+        const parsed = JSON.parse(rawWishlist) as string[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          queueMicrotask(() => setWishlist(parsed));
+        }
+      }
+    } catch {
+      // ignore storage errors
+    }
+
+    fetch("/api/auth/me")
+      .then((res) => (res.ok ? res.json() : { user: null }))
+      .then((data: { user: AuthUser | null }) => {
+        setUser(data.user);
+        if (data.user) {
+          void refreshCart();
+          void refreshWishlist();
+        }
+      })
+      .catch(() => { });
+  }, []);
+
+  function toggleTheme() {
+    setDarkMode((prev) => {
+      const next = !prev;
+      document.documentElement.classList.toggle("dark", next);
+      try {
+        window.localStorage.setItem("triio_theme", next ? "dark" : "light");
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }
+
+  function handleMakeChange(makeId: string) {
+    setSelectedMake(makeId);
+    setSelectedModel("");
+    if (!makeId) {
+      setModels([]);
+      return;
+    }
+    fetch(`/api/catalogue/models?makeId=${encodeURIComponent(makeId)}`)
+      .then((res) => (res.ok ? res.json() : { models: [] }))
+      .then((data: { models: BackendModel[] }) => {
+        setModels(data.models);
+      })
+      .catch(() => setModels([]));
+  }
+
   const visibleCategories =
-    activeSystem === "All Systems"
-      ? SYSTEM_CATEGORIES
-      : SYSTEM_CATEGORIES.filter((c) => c.system === activeSystem);
+    categories.length > 0
+      ? categories.map((c) => ({
+        id: c.id,
+        name: lang === "FR" ? c.name_fr : c.name_en,
+        subtitle: c.slug,
+        system: "Chassis" as const,
+        image: SYSTEM_CATEGORIES[0]?.image ?? "/globe.svg",
+      }))
+      : activeSystem === "All Systems"
+        ? SYSTEM_CATEGORIES
+        : SYSTEM_CATEGORIES.filter((c) => c.system === activeSystem);
 
   async function queryPartsApi(params: {
     q?: string;
     category?: string;
     system?: string;
     make?: string;
+    model?: string;
+    year?: string;
     label: string;
   }) {
     setIsSearching(true);
     try {
       const sp = new URLSearchParams();
       if (params.q) sp.set("q", params.q);
-      if (params.category) sp.set("category", params.category);
-      if (params.system && params.system !== "All Systems") {
-        sp.set("system", params.system);
-      }
-      if (params.make) sp.set("make", params.make);
+      if (params.category) sp.set("category_id", params.category);
+      if (params.make) sp.set("make_id", params.make);
+      if (params.model) sp.set("model_id", params.model);
+      if (params.year) sp.set("year", params.year);
 
       const res = await fetch(`/api/parts?${sp.toString()}`);
       if (res.ok) {
@@ -83,19 +272,57 @@ export function AutoPartsStorefront({
   }
 
   function handleVehicleSearch() {
-    const label = selectedMake
-      ? `${selectedMake.toUpperCase()} • ${selectedYear} Compatible`
-      : "Certified OEM Manufacturers";
+    const makeObj = makes.find((m) => m.id === selectedMake);
+    const label = makeObj
+      ? `${makeObj.name.toUpperCase()} • ${selectedYear} Compatible`
+      : `Year ${selectedYear} Compatible`;
     setActiveCategory("");
-    queryPartsApi({ make: selectedMake, label });
+    void queryPartsApi({
+      make: selectedMake || undefined,
+      model: selectedModel || undefined,
+      year: selectedYear || undefined,
+      label,
+    });
     document.getElementById("oem-catalogue")?.scrollIntoView({
       behavior: "smooth",
     });
   }
 
-  function handleVinOemSearch() {
-    const query = oemInput.trim() || plateInput.trim();
-    queryPartsApi({
+  async function handleVinOemSearch() {
+    const oem = oemInput.trim();
+    const plate = plateInput.trim();
+    if (!oem && plate) {
+      try {
+        const res = await fetch(`/api/catalogue/lookup?plate=${encodeURIComponent(plate)}`);
+        if (res.ok) {
+          const data: {
+            found: boolean;
+            make_id?: string;
+            make_name?: string;
+            model_id?: string;
+            model_name?: string;
+            year?: number;
+          } = await res.json();
+          if (data.found && data.make_id) {
+            await queryPartsApi({
+              make: data.make_id,
+              model: data.model_id,
+              year: data.year ? String(data.year) : undefined,
+              label: `Plate ${plate.toUpperCase()}: ${data.make_name ?? ""} ${data.model_name ?? ""} (${data.year ?? ""})`,
+            });
+            document.getElementById("oem-catalogue")?.scrollIntoView({
+              behavior: "smooth",
+            });
+            return;
+          }
+        }
+      } catch {
+        // Fall back to text search below.
+      }
+    }
+
+    const query = oem || plate;
+    void queryPartsApi({
       q: query,
       label: query ? `OEM / Plate: ${query.toUpperCase()}` : "Certified OEM Manufacturers",
     });
@@ -137,82 +364,166 @@ export function AutoPartsStorefront({
     });
   }
 
-  function handleAddToCart(part: Part) {
-    setCartCount((c) => c + 1);
-    setCartTotal((t) => Number((t + part.price).toFixed(2)));
+  async function handleAddToCart(part: Part) {
+    if (!user) {
+      setAuthModalOpen(true);
+      return;
+    }
+    const res = await fetch("/api/cart", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ listingId: part.id }),
+    });
+    if (res.ok) {
+      await refreshCart();
+      setCartOpen(true);
+    }
+  }
+
+  async function handleRemoveFromCart(listingId: string) {
+    const res = await fetch(
+      `/api/cart?listingId=${encodeURIComponent(listingId)}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      await refreshCart();
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setUser(null);
+    setCartItems([]);
+    setCartTotalCents(0);
   }
 
   function toggleWishlist(sku: string) {
-    setWishlist((prev) =>
-      prev.includes(sku) ? prev.filter((item) => item !== sku) : [...prev, sku]
-    );
+    const isRemoving = wishlist.includes(sku);
+    setWishlist((prev) => {
+      const next = isRemoving
+        ? prev.filter((item) => item !== sku)
+        : [...prev, sku];
+      try {
+        window.localStorage.setItem("triio_wishlist", JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors.
+      }
+      return next;
+    });
+    if (user) {
+      void fetch(`/api/wishlist/${encodeURIComponent(sku)}`, {
+        method: isRemoving ? "DELETE" : "PUT",
+      });
+    }
   }
 
-  function handleNewsletterSubmit(e: FormEvent) {
+  function toggleCompare(part: Part) {
+    setCompareParts((prev) => {
+      if (prev.some((p) => p.id === part.id)) {
+        return prev.filter((p) => p.id !== part.id);
+      }
+      if (prev.length >= 3) {
+        return [...prev.slice(1), part];
+      }
+      return [...prev, part];
+    });
+  }
+
+  const displayedParts =
+    sortBy === "newest"
+      ? parts
+      : [...parts].sort((a, b) =>
+        sortBy === "price_asc" ? a.price - b.price : b.price - a.price
+      );
+
+  async function handleNewsletterSubmit(e: FormEvent) {
     e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterSubscribed(true);
-    setNewsletterEmail("");
+    const email = newsletterEmail.trim();
+    if (!email) return;
+    try {
+      const res = await fetch("/api/newsletter", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (res.ok) {
+        setNewsletterSubscribed(true);
+        setNewsletterEmail("");
+      }
+    } catch {
+      // ignore network error
+    }
   }
 
   return (
     <>
       {/* FIXED 3-TIER HEADER */}
-      <header className="fixed top-0 left-0 right-0 z-50 bg-[#1E293B] shadow-md">
+      <header className="fixed top-0 left-0 right-0 z-50 bg-[#011B43] shadow-md">
         {/* Top Utility Bar */}
-        <div className="bg-[#0F172A] border-b border-slate-700/60">
-          <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-8 flex items-center justify-between text-slate-300 font-label-caps text-[11px]">
-            <div className="flex items-center gap-space-lg">
-              <span className="flex items-center gap-space-xs">
-                <span className="material-symbols-outlined text-[13px] text-[#2563EB]">
+        <div className="bg-[#022457] border-b border-slate-700/60">
+          <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-8 flex items-center justify-between gap-2 text-slate-300 font-label-caps text-[11px]">
+            <div className="flex items-center gap-space-lg min-w-0">
+              <span className="flex items-center gap-space-xs truncate">
+                <span className="material-symbols-outlined text-[13px] text-[#8270F5] shrink-0">
                   local_shipping
                 </span>
-                Fast Express Delivery across Europe • 24/48h
+                <span className="truncate sm:hidden">24/48h EU Delivery</span>
+                <span className="hidden sm:inline">{ui.delivery}</span>
               </span>
-              <span className="hidden md:flex items-center gap-space-xs">
-                <span className="material-symbols-outlined text-[13px] text-[#2563EB]">
+              <span className="hidden md:flex items-center gap-space-xs shrink-0">
+                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
                   verified
                 </span>
-                100% Certified OEM Parts
+                {ui.certified}
               </span>
             </div>
 
-            <div className="flex items-center gap-space-lg">
+            <div className="flex items-center gap-space-lg shrink-0">
               <span className="hidden lg:flex items-center gap-space-xs">
-                <span className="material-symbols-outlined text-[13px] text-[#2563EB]">
+                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
                   assignment_return
                 </span>
-                30-Day Hassle-Free Returns
+                {ui.returns}
               </span>
               <a
-                className="flex items-center gap-space-xs hover:text-white transition-colors"
+                className="hidden sm:flex items-center gap-space-xs hover:text-white transition-colors"
                 href="tel:+33189452000"
               >
-                <span className="material-symbols-outlined text-[13px] text-[#2563EB]">
+                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
                   support_agent
                 </span>
                 Expert Support: +33 1 89 45 20 00
               </a>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+                title={darkMode ? "Light mode" : "Dark mode"}
+                className="flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-800/80 border border-slate-700 text-slate-200 hover:text-white hover:border-[#8270F5] transition-colors cursor-pointer text-[10px]"
+              >
+                <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
+                  {darkMode ? "light_mode" : "dark_mode"}
+                </span>
+                <span className="hidden sm:inline">{darkMode ? "Light" : "Dark"}</span>
+              </button>
               <div className="flex items-center bg-slate-800/80 rounded-full border border-slate-700 p-0.5 text-[10px]">
                 <button
                   type="button"
                   onClick={() => setLang("FR")}
-                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
-                    lang === "FR"
-                      ? "bg-[#2563EB] text-white font-bold"
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${lang === "FR"
+                    ? "bg-[#8270F5] text-white font-bold"
+                    : "text-slate-400 hover:text-white"
+                    }`}
                 >
                   FR
                 </button>
                 <button
                   type="button"
                   onClick={() => setLang("EN")}
-                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${
-                    lang === "EN"
-                      ? "bg-[#2563EB] text-white font-bold"
-                      : "text-slate-400 hover:text-white"
-                  }`}
+                  className={`px-2 py-0.5 rounded-full transition-colors cursor-pointer ${lang === "EN"
+                    ? "bg-[#8270F5] text-white font-bold"
+                    : "text-slate-400 hover:text-white"
+                    }`}
                 >
                   EN
                 </button>
@@ -222,23 +533,15 @@ export function AutoPartsStorefront({
         </div>
 
         {/* Main Header Bar */}
-        <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-16 flex items-center justify-between gap-space-lg text-white">
-          <div className="flex items-center gap-space-lg">
-            <a className="flex items-center gap-space-sm group" href="#">
-              <div className="w-10 h-10 bg-[#2563EB] flex items-center justify-center rounded-lg relative overflow-hidden shadow-sm">
-                <span className="font-headline-md text-white font-bold tracking-tighter">
-                  AP
-                </span>
-                <div className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-blue-300" />
-              </div>
-              <div className="flex flex-col">
-                <span className="font-headline-md text-xl tracking-tight text-white leading-none group-hover:text-blue-300 transition-colors font-bold">
-                  AutoParts<span className="text-[#2563EB]">.fr</span>
-                </span>
-                <span className="font-label-caps text-[10px] tracking-[0.14em] text-slate-400 uppercase mt-space-xs">
-                  High Precision Mechanical Engineering
-                </span>
-              </div>
+        <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-16 flex items-center justify-between gap-2 sm:gap-space-lg text-white">
+          <div className="flex items-center gap-2 sm:gap-space-lg min-w-0">
+            <a className="flex items-center gap-2 sm:gap-space-sm group" href="#">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/triio-logo-dark.svg"
+                alt="Thriio Parts"
+                className="h-8 sm:h-9 w-auto object-contain"
+              />
             </a>
           </div>
 
@@ -248,16 +551,19 @@ export function AutoPartsStorefront({
           >
             <div className="relative flex items-center">
               <input
+                id="header-search"
+                name="q"
+                aria-label="Search parts by OEM reference or keyword"
                 value={headerSearch}
                 onChange={(e) => setHeaderSearch(e.target.value)}
-                className="w-full h-11 pl-space-md pr-12 bg-[#0F172A] border border-slate-700 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#2563EB] transition-all rounded-lg"
-                placeholder="Search by OEM reference or vehicle registration / VIN..."
+                className="w-full h-11 pl-space-md pr-12 bg-[#022457] border border-slate-700 text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#8270F5] transition-all rounded-lg"
+                placeholder={ui.searchPlaceholder}
                 type="text"
               />
               <button
                 type="submit"
                 aria-label="Search"
-                className="absolute right-1 top-1 bottom-1 w-9 bg-[#2563EB] hover:bg-blue-600 text-white flex items-center justify-center transition-colors rounded-lg cursor-pointer"
+                className="absolute right-1 top-1 bottom-1 w-9 bg-[#8270F5] hover:bg-blue-600 text-white flex items-center justify-center transition-colors rounded-lg cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[18px]">
                   search
@@ -266,12 +572,12 @@ export function AutoPartsStorefront({
             </div>
           </form>
 
-          <div className="flex items-center gap-space-md">
+          <div className="flex items-center gap-2 sm:gap-space-md">
             <a
-              className="hidden sm:flex items-center gap-space-xs px-space-md h-10 border border-slate-700 bg-[#0F172A] hover:border-[#2563EB] text-white transition-all rounded-lg"
+              className="hidden sm:flex items-center gap-space-xs px-space-md h-10 border border-slate-700 bg-[#022457] hover:border-[#8270F5] text-white transition-all rounded-lg"
               href="#vehicle-selector"
             >
-              <span className="material-symbols-outlined text-[18px] text-[#2563EB]">
+              <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
                 directions_car
               </span>
               <div className="flex flex-col text-left">
@@ -287,32 +593,86 @@ export function AutoPartsStorefront({
             <button
               type="button"
               aria-label="Wishlist"
-              className="w-10 h-10 flex items-center justify-center border border-slate-700 bg-[#0F172A] hover:border-[#2563EB] text-slate-300 hover:text-white transition-all relative rounded-lg cursor-pointer"
+              className="w-10 h-10 flex items-center justify-center border border-slate-700 bg-[#022457] hover:border-[#8270F5] text-slate-300 hover:text-white transition-all relative rounded-lg cursor-pointer"
             >
               <span className="material-symbols-outlined text-[20px]">
                 favorite
               </span>
               {wishlist.length > 0 && (
-                <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#2563EB] text-white font-label-caps text-[10px] rounded-full flex items-center justify-center font-bold">
+                <span className="absolute -top-1 -right-1 w-4 h-4 bg-[#8270F5] text-white font-label-caps text-[10px] rounded-full flex items-center justify-center font-bold">
                   {wishlist.length}
                 </span>
               )}
             </button>
 
-            <a
-              className="flex items-center gap-space-xs h-10 px-space-md bg-[#0F172A] hover:bg-slate-800 border border-slate-700 text-white transition-all relative rounded-lg"
-              href="#oem-catalogue"
+            {user && (
+              <>
+                <Link
+                  href="/orders"
+                  aria-label={ui.orders}
+                  className="liquid-glass-btn flex items-center gap-1.5 h-10 px-2.5 sm:px-3 text-slate-100 hover:text-white rounded-lg font-label-caps text-[11px]"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
+                    receipt_long
+                  </span>
+                  <span className="hidden sm:inline">{ui.orders}</span>
+                </Link>
+                <Link
+                  href="/account"
+                  aria-label={ui.account}
+                  className="liquid-glass-btn flex items-center gap-1.5 h-10 px-2.5 sm:px-3 text-slate-100 hover:text-white rounded-lg font-label-caps text-[11px]"
+                >
+                  <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
+                    inbox
+                  </span>
+                  <span className="hidden sm:inline">{ui.account}</span>
+                </Link>
+                {user.role === "seller" && (
+                  <Link
+                    href="/seller"
+                    aria-label={ui.seller}
+                    className="liquid-glass-btn flex items-center gap-1.5 h-10 px-2.5 sm:px-3 text-slate-100 hover:text-white rounded-lg font-label-caps text-[11px]"
+                  >
+                    <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
+                      storefront
+                    </span>
+                    <span className="hidden sm:inline">{ui.seller}</span>
+                  </Link>
+                )}
+              </>
+            )}
+
+            <button
+              type="button"
+              aria-label={user ? user.email : ui.signIn}
+              onClick={() => (user ? void handleLogout() : setAuthModalOpen(true))}
+              className="liquid-glass-btn flex items-center gap-1.5 h-10 px-2.5 sm:px-3 text-slate-100 hover:text-white rounded-lg cursor-pointer font-label-caps text-[11px]"
+              title={user ? `Signed in as ${user.email} (click to sign out)` : ui.signIn}
             >
-              <span className="material-symbols-outlined text-[20px] text-[#2563EB]">
+              <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
+                person
+              </span>
+              <span className="hidden sm:inline max-w-[100px] truncate">
+                {user ? user.email : ui.signIn}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCartOpen(true)}
+              className="liquid-glass-btn flex items-center gap-space-xs h-10 px-space-md text-white relative rounded-lg cursor-pointer"
+            >
+              <span className="material-symbols-outlined text-[20px] text-[#8270F5]">
                 shopping_cart
               </span>
               <span className="text-sm font-semibold hidden md:inline">
-                €{cartTotal.toFixed(2)}
+                {cartCurrency === "USD" ? "$" : "€"}
+                {cartTotal.toFixed(2)}
               </span>
-              <span className="w-4 h-4 bg-[#2563EB] text-white font-label-caps text-[10px] rounded-full flex items-center justify-center font-bold">
+              <span className="w-4 h-4 bg-[#8270F5] text-white font-label-caps text-[10px] rounded-full flex items-center justify-center font-bold">
                 {cartCount}
               </span>
-            </a>
+            </button>
           </div>
         </div>
 
@@ -322,37 +682,37 @@ export function AutoPartsStorefront({
             <nav className="flex items-center gap-space-xl h-11">
               <a
                 aria-current="page"
-                className="uppercase tracking-wider transition-colors flex items-center h-full border-b-2 border-[#2563EB] text-white font-bold text-xs font-label-caps"
+                className="uppercase tracking-wider transition-colors flex items-center h-full border-b-2 border-[#8270F5] text-white font-bold text-xs font-label-caps"
                 href="#"
               >
-                Home
+                {ui.navHome}
               </a>
               <a
-                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#2563EB] transition-colors flex items-center h-full"
+                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#8270F5] transition-colors flex items-center h-full"
                 href="#catalogue"
               >
-                Car Parts
+                {ui.navParts}
               </a>
               <a
-                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#2563EB] transition-colors flex items-center h-full"
+                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#8270F5] transition-colors flex items-center h-full"
                 href="#vehicle-selector"
               >
                 By Vehicle
               </a>
               <a
-                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#2563EB] transition-colors flex items-center h-full"
+                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#8270F5] transition-colors flex items-center h-full"
                 href="#brands"
               >
                 Official Brands
               </a>
               <a
-                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#2563EB] transition-colors flex items-center h-full"
+                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#8270F5] transition-colors flex items-center h-full"
                 href="#deals"
               >
                 Deals &amp; Offers
               </a>
               <a
-                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#2563EB] transition-colors flex items-center h-full"
+                className="font-label-caps text-xs uppercase tracking-wider text-slate-300 hover:text-white hover:border-b-2 hover:border-[#8270F5] transition-colors flex items-center h-full"
                 href="#workshop"
               >
                 Workshop &amp; Advice
@@ -363,49 +723,78 @@ export function AutoPartsStorefront({
       </header>
 
       {/* MAIN CONTENT */}
-      <main className="w-full pt-[96px] md:pt-[136px] bg-[#F8FAFC] min-h-[calc(100vh-136px)]">
-        <div className="flex flex-col w-full">
+      <main className="w-full pt-[96px] md:pt-[140px] bg-[#022457] min-h-[calc(100vh-140px)]">
+        <div className="flex flex-col w-full bg-[#F7F8FC]">
           {/* SECTION 01: HERO & VEHICLE SELECTOR */}
           <section
-            className="relative w-full overflow-hidden bg-[#F8FAFC] border-b border-slate-200"
+            className="relative w-full overflow-hidden bg-[#F7F8FC] border-b border-slate-200 scroll-mt-[148px]"
             id="vehicle-selector"
           >
-            <div className="relative w-full min-h-[580px] flex items-center justify-center py-space-xl overflow-hidden bg-[#0F172A]">
+            <div
+              className={`relative w-full min-h-[640px] flex items-center justify-center py-14 md:py-20 overflow-hidden ${darkMode ? "bg-[#09090B]" : "bg-[#F7F8FC]"
+                }`}
+            >
+              <PondRipple />
               <div className="absolute inset-0 z-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src={HERO_IMAGE}
                   alt="High Performance Vehicle"
-                  className="w-full h-full object-cover object-center scale-105 blur-[2px] opacity-40"
+                  fill
+                  priority
+                  sizes="100vw"
+                  className={`object-cover object-center ${darkMode
+                    ? "opacity-55 brightness-110 contrast-110"
+                    : "opacity-45 contrast-110"
+                    }`}
                 />
-                <div className="absolute inset-0 bg-gradient-to-b from-[#0F172A]/80 via-[#0F172A]/60 to-[#0F172A]" />
+                <div
+                  className={`absolute inset-0 ${darkMode ? "bg-[#09090B]/55" : "bg-[#F7F8FC]/40"
+                    }`}
+                />
               </div>
 
               <div className="relative z-10 max-w-[1440px] w-full mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop flex flex-col items-center text-center">
-                <h1 className="font-headline-lg text-4xl lg:text-5xl text-white tracking-tight font-bold leading-tight max-w-3xl mb-space-xs">
+                <h1
+                  className={`font-headline-lg text-4xl lg:text-5xl tracking-tight font-bold leading-tight max-w-3xl mb-space-xs ${darkMode ? "text-white" : "text-[#022457]"
+                    }`}
+                >
                   The Right Parts.{" "}
-                  <span className="text-[#2563EB] font-extrabold">
+                  <span className="text-[#8270F5] font-extrabold">
                     For Every Journey.
                   </span>
                 </h1>
-                <p className="text-base text-slate-300 max-w-2xl leading-relaxed mb-space-lg">
+                <p
+                  className={`text-base max-w-2xl leading-relaxed mb-10 ${darkMode ? "text-slate-300" : "text-[#64748B]"
+                    }`}
+                >
                   Genuine OEM and certified aftermarket replacement parts for
                   all vehicle marques. Precision engineering, manufacturer
                   compliance, and 24h express dispatch across Europe.
                 </p>
 
                 {/* Glassmorphic Vehicle Search Panel */}
-                <div className="w-full max-w-4xl bg-[#1E293B]/85 backdrop-blur-md rounded-2xl border border-white/10 p-space-md md:p-space-lg shadow-2xl text-left">
-                  <div className="flex flex-wrap items-center justify-between gap-space-sm mb-space-md pb-space-sm border-b border-slate-700/80">
-                    <div className="flex flex-wrap items-center gap-space-xs">
+                <div
+                  className={`w-full max-w-6xl mt-2 backdrop-blur-md rounded-2xl border p-7 md:p-10 shadow-xl text-left ${darkMode
+                    ? "bg-[#141417]/90 border-[#27272A]"
+                    : "bg-white/95 border-[#E2E8F0]"
+                    }`}
+                >
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b ${darkMode ? "border-[#27272A]" : "border-[#E2E8F0]"
+                      }`}
+                  >
+                    <div className="flex flex-wrap items-center gap-4">
                       <button
                         type="button"
                         onClick={() => setVehicleTab("car")}
-                        className={`px-space-md py-2.5 rounded-lg font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer ${
-                          vehicleTab === "car"
-                            ? "bg-[#2563EB] text-white font-semibold shadow-sm"
-                            : "bg-[#0F172A]/80 text-slate-300 hover:text-white border border-slate-700"
-                        }`}
+                        className={`px-space-md py-2.5 font-label-caps text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer ${vehicleTab === "car"
+                          ? `liquid-glass-btn-primary font-semibold ${darkMode ? "text-white" : "text-[#022457] hover:text-white"
+                          }`
+                          : `liquid-glass-btn ${darkMode
+                            ? "text-slate-200 hover:text-white"
+                            : "text-[#64748B] hover:text-white"
+                          }`
+                          }`}
                       >
                         <span className="material-symbols-outlined text-[18px]">
                           tune
@@ -415,11 +804,14 @@ export function AutoPartsStorefront({
                       <button
                         type="button"
                         onClick={() => setVehicleTab("vin")}
-                        className={`px-space-md py-2.5 rounded-lg font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center gap-2 cursor-pointer ${
-                          vehicleTab === "vin"
-                            ? "bg-[#2563EB] text-white font-semibold shadow-sm"
-                            : "bg-[#0F172A]/80 text-slate-300 hover:text-white border border-slate-700"
-                        }`}
+                        className={`px-space-md py-2.5 font-label-caps text-xs uppercase tracking-wider flex items-center gap-2 cursor-pointer ${vehicleTab === "vin"
+                          ? `liquid-glass-btn-primary font-semibold ${darkMode ? "text-white" : "text-[#022457] hover:text-white"
+                          }`
+                          : `liquid-glass-btn ${darkMode
+                            ? "text-slate-200 hover:text-white"
+                            : "text-[#64748B] hover:text-white"
+                          }`
+                          }`}
                       >
                         <span className="material-symbols-outlined text-[18px]">
                           pin
@@ -430,26 +822,32 @@ export function AutoPartsStorefront({
                   </div>
 
                   {vehicleTab === "car" ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-space-sm items-end">
-                      <div className="lg:col-span-3">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-6 md:gap-7 items-end">
+                      <div className="lg:col-span-2">
+                        <label
+                          htmlFor="vehicle-make"
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           1. Make
                         </label>
                         <div className="relative">
                           <select
+                            id="vehicle-make"
+                            name="make"
                             value={selectedMake}
-                            onChange={(e) => setSelectedMake(e.target.value)}
-                            className="w-full h-12 pl-3.5 pr-8 bg-[#0F172A]/90 text-white text-sm border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all appearance-none cursor-pointer rounded-xl font-medium"
+                            onChange={(e) => handleMakeChange(e.target.value)}
+                            className={`w-full h-12 pl-3.5 pr-8 text-sm border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] transition-all appearance-none cursor-pointer rounded-xl font-medium ${darkMode
+                              ? "bg-[#09090B] text-white border-[#27272A]"
+                              : "bg-[#F7F8FC] text-[#022457] border-[#E2E8F0]"
+                              }`}
                           >
                             <option value="">All makes...</option>
-                            <option value="bmw">BMW Group</option>
-                            <option value="peugeot">Peugeot</option>
-                            <option value="renault">Renault</option>
-                            <option value="mercedes">Mercedes-Benz</option>
-                            <option value="volkswagen">Volkswagen</option>
-                            <option value="audi">Audi</option>
-                            <option value="citroen">Citroën</option>
-                            <option value="toyota">Toyota</option>
+                            {makes.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name}
+                              </option>
+                            ))}
                           </select>
                           <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[18px]">
                             expand_more
@@ -458,22 +856,31 @@ export function AutoPartsStorefront({
                       </div>
 
                       <div className="lg:col-span-3">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                        <label
+                          htmlFor="vehicle-model"
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           2. Model
                         </label>
                         <div className="relative">
                           <select
+                            id="vehicle-model"
+                            name="model"
                             value={selectedModel}
                             onChange={(e) => setSelectedModel(e.target.value)}
-                            className="w-full h-12 pl-3.5 pr-8 bg-[#0F172A]/90 text-white text-sm border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all appearance-none cursor-pointer rounded-xl font-medium"
+                            className={`w-full h-12 pl-3.5 pr-8 text-sm border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] transition-all appearance-none cursor-pointer rounded-xl font-medium ${darkMode
+                              ? "bg-[#09090B] text-white border-[#27272A]"
+                              : "bg-[#F7F8FC] text-[#022457] border-[#E2E8F0]"
+                              }`}
                           >
                             <option value="">Select model...</option>
-                            <option value="g26">4 Series Gran Coupé (G26)</option>
-                            <option value="g22">4 Series Coupé (G22)</option>
-                            <option value="g20">3 Series Saloon (G20)</option>
-                            <option value="308">308 III (P51)</option>
-                            <option value="clio5">Clio V</option>
-                            <option value="golf8">Golf VIII</option>
+                            {models.map((mod) => (
+                              <option key={mod.id} value={mod.id}>
+                                {mod.name} ({mod.year_from}
+                                {mod.year_to ? `-${mod.year_to}` : "+"})
+                              </option>
+                            ))}
                           </select>
                           <span className="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none text-[18px]">
                             expand_more
@@ -482,14 +889,23 @@ export function AutoPartsStorefront({
                       </div>
 
                       <div className="lg:col-span-2">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                        <label
+                          htmlFor="vehicle-year"
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           3. Year
                         </label>
                         <div className="relative">
                           <select
+                            id="vehicle-year"
+                            name="year"
                             value={selectedYear}
                             onChange={(e) => setSelectedYear(e.target.value)}
-                            className="w-full h-12 pl-3.5 pr-8 bg-[#0F172A]/90 text-white text-sm border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all appearance-none cursor-pointer rounded-xl font-medium"
+                            className={`w-full h-12 pl-3.5 pr-8 text-sm border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] transition-all appearance-none cursor-pointer rounded-xl font-medium ${darkMode
+                              ? "bg-[#09090B] text-white border-[#27272A]"
+                              : "bg-[#F7F8FC] text-[#022457] border-[#E2E8F0]"
+                              }`}
                           >
                             <option value="2024">2024</option>
                             <option value="2023">2023</option>
@@ -503,15 +919,24 @@ export function AutoPartsStorefront({
                         </div>
                       </div>
 
-                      <div className="lg:col-span-2">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                      <div className="lg:col-span-3">
+                        <label
+                          htmlFor="vehicle-engine"
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           4. Engine &amp; Trim
                         </label>
                         <div className="relative">
                           <select
+                            id="vehicle-engine"
+                            name="engine"
                             value={selectedEngine}
                             onChange={(e) => setSelectedEngine(e.target.value)}
-                            className="w-full h-12 pl-3.5 pr-8 bg-[#0F172A]/90 text-white text-sm border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] transition-all appearance-none cursor-pointer rounded-xl font-medium"
+                            className={`w-full h-12 pl-3.5 pr-9 text-sm border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] transition-all appearance-none cursor-pointer rounded-xl font-medium ${darkMode
+                              ? "bg-[#09090B] text-white border-[#27272A]"
+                              : "bg-[#F7F8FC] text-[#022457] border-[#E2E8F0]"
+                              }`}
                           >
                             <option value="420d">2.0 420d MHEV (190 hp)</option>
                             <option value="430i">2.0 430i (245 hp)</option>
@@ -528,7 +953,8 @@ export function AutoPartsStorefront({
                         <button
                           type="button"
                           onClick={handleVehicleSearch}
-                          className="w-full h-12 bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md hover:shadow-lg font-semibold rounded-xl cursor-pointer"
+                          className={`liquid-glass-btn-primary w-full h-12 font-label-caps text-xs uppercase tracking-wider flex items-center justify-center gap-2 font-semibold cursor-pointer ${darkMode ? "text-white" : "text-[#022457] hover:text-white"
+                            }`}
                         >
                           <span className="material-symbols-outlined text-[18px]">
                             search
@@ -538,19 +964,25 @@ export function AutoPartsStorefront({
                       </div>
                     </div>
                   ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-12 gap-space-sm items-end">
+                    <div className="grid grid-cols-1 md:grid-cols-12 gap-6 md:gap-7 items-end">
                       <div className="md:col-span-5">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                        <label
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           License Plate / Vehicle Registration
                         </label>
                         <div className="relative flex items-center">
-                          <span className="absolute left-3.5 font-headline-md text-sm font-bold text-[#2563EB]">
+                          <span className="absolute left-3.5 font-headline-md text-sm font-bold text-[#8270F5]">
                             EU
                           </span>
                           <input
                             value={plateInput}
                             onChange={(e) => setPlateInput(e.target.value)}
-                            className="w-full h-12 pl-12 pr-3 uppercase font-headline-md text-sm tracking-wider bg-[#0F172A] border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] text-white placeholder:text-slate-400 focus:outline-none rounded-xl"
+                            className={`w-full h-12 pl-12 pr-3 uppercase font-headline-md text-sm tracking-wider border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] placeholder:text-slate-400 focus:outline-none rounded-xl ${darkMode
+                              ? "bg-[#09090B] border-[#27272A] text-white"
+                              : "bg-[#F7F8FC] border-[#E2E8F0] text-[#022457]"
+                              }`}
                             placeholder="AB-123-CD or GB21 ABC"
                             type="text"
                           />
@@ -558,13 +990,19 @@ export function AutoPartsStorefront({
                       </div>
 
                       <div className="md:col-span-5">
-                        <label className="block font-label-caps text-[11px] uppercase tracking-wider text-slate-200 mb-1.5">
+                        <label
+                          className={`block font-label-caps text-[11px] uppercase tracking-wider mb-1.5 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                            }`}
+                        >
                           Or OEM Manufacturer / Supplier Part Number
                         </label>
                         <input
                           value={oemInput}
                           onChange={(e) => setOemInput(e.target.value)}
-                          className="w-full h-12 px-3.5 text-sm bg-[#0F172A] border border-slate-700 focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB] text-white placeholder:text-slate-400 focus:outline-none rounded-xl"
+                          className={`w-full h-12 px-3.5 text-sm border focus:border-[#8270F5] focus:ring-1 focus:ring-[#8270F5] placeholder:text-slate-400 focus:outline-none rounded-xl ${darkMode
+                            ? "bg-[#09090B] border-[#27272A] text-white"
+                            : "bg-[#F7F8FC] border-[#E2E8F0] text-[#022457]"
+                            }`}
                           placeholder="e.g. 34116860017, BR-99824, 0986048..."
                           type="text"
                         />
@@ -574,7 +1012,8 @@ export function AutoPartsStorefront({
                         <button
                           type="button"
                           onClick={handleVinOemSearch}
-                          className="w-full h-12 bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-all shadow-md font-semibold rounded-xl cursor-pointer"
+                          className={`liquid-glass-btn-primary w-full h-12 font-label-caps text-xs uppercase tracking-wider flex items-center justify-center gap-2 font-semibold cursor-pointer ${darkMode ? "text-white" : "text-[#022457] hover:text-white"
+                            }`}
                         >
                           <span className="material-symbols-outlined text-[18px]">
                             search
@@ -587,21 +1026,24 @@ export function AutoPartsStorefront({
                 </div>
 
                 {/* Trust Badges */}
-                <div className="flex flex-wrap items-center justify-center gap-y-space-xs gap-x-space-lg text-slate-400 font-label-caps text-[11px] mt-space-md">
+                <div
+                  className={`flex flex-wrap items-center justify-center gap-y-3 gap-x-10 font-label-caps text-xs mt-10 ${darkMode ? "text-slate-200" : "text-[#64748B]"
+                    }`}
+                >
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#2563EB] text-[16px]">
+                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
                       verified
                     </span>
                     Manufacturer Warranty
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#2563EB] text-[16px]">
+                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
                       bolt
                     </span>
                     24h Express Dispatch
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#2563EB] text-[16px]">
+                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
                       published_with_changes
                     </span>
                     30-Day Returns
@@ -613,17 +1055,18 @@ export function AutoPartsStorefront({
 
           {/* SECTION 02: BRAND STRIP */}
           <section
-            className="w-full bg-[#F1F5F9] py-space-md border-y border-slate-200"
+            className="w-full bg-[#F1F5F9] py-3.5 border-y border-slate-200"
             id="brands"
           >
             <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop">
-              <div className="flex items-center justify-between gap-space-lg overflow-x-auto py-2 no-scrollbar">
-                {BRAND_MARQUES.map((brand, idx) => (
-                  <div key={brand} className="flex items-center gap-space-lg">
+              <div className="brand-marquee-wrap brand-marquee-fade overflow-hidden py-1">
+                <div className="brand-marquee-track gap-3">
+                  {[...BRAND_MARQUES, ...BRAND_MARQUES].map((brand, idx) => (
                     <button
+                      key={`${brand}-${idx}`}
                       type="button"
                       onClick={() => {
-                        queryPartsApi({
+                        void queryPartsApi({
                           q: brand,
                           label: `Brand: ${brand}`,
                         });
@@ -631,22 +1074,23 @@ export function AutoPartsStorefront({
                           .getElementById("oem-catalogue")
                           ?.scrollIntoView({ behavior: "smooth" });
                       }}
-                      className="font-headline-md text-sm font-bold tracking-widest text-slate-500 hover:text-[#0F172A] transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-slate-200 bg-white hover:border-[#8270F5] text-[#022457] font-label-caps text-xs font-bold tracking-widest shadow-xs transition-colors cursor-pointer whitespace-nowrap"
                     >
+                      <span
+                        className={`w-1.5 h-1.5 rounded-full ${idx % 2 === 0 ? "bg-[#8270F5]" : "bg-[#11B7A3]"
+                          }`}
+                      />
                       {brand}
                     </button>
-                    {idx < BRAND_MARQUES.length - 1 && (
-                      <span className="text-slate-300 font-bold">•</span>
-                    )}
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
             </div>
           </section>
 
           {/* SECTION 03: OFFICIAL PARTS & SYSTEMS */}
           <section
-            className="w-full bg-[#0F172A] text-white py-space-xl my-space-lg relative overflow-hidden border-y border-slate-700/80"
+            className="w-full bg-[#022457] text-white py-space-xl my-space-lg relative overflow-hidden border-y border-slate-700/80"
             id="catalogue"
           >
             <div className="absolute -top-40 left-1/4 w-96 h-96 bg-blue-600/10 rounded-full blur-3xl pointer-events-none" />
@@ -656,7 +1100,7 @@ export function AutoPartsStorefront({
               <div className="flex flex-col lg:flex-row lg:items-end justify-between mb-space-xl gap-space-lg">
                 <div className="space-y-space-xs">
                   <h2 className="font-headline-lg text-3xl lg:text-4xl text-white font-extrabold tracking-tight">
-                    Official Parts &amp; Systems
+                    {ui.catalogueTitle}
                   </h2>
                   <p className="text-slate-300 max-w-xl text-sm md:text-base leading-relaxed">
                     Every component is engineered to stringent original
@@ -671,11 +1115,10 @@ export function AutoPartsStorefront({
                       key={tab}
                       type="button"
                       onClick={() => handleSystemTab(tab)}
-                      className={`px-3.5 py-1.5 rounded-full transition-all cursor-pointer ${
-                        activeSystem === tab
-                          ? "bg-[#2563EB] text-white font-semibold shadow-sm"
-                          : "bg-slate-800/80 text-slate-300 hover:text-white hover:bg-slate-700/80 border border-slate-700/60"
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-full cursor-pointer ${activeSystem === tab
+                        ? "liquid-glass-btn-primary text-white font-semibold"
+                        : "liquid-glass-btn text-slate-200 hover:text-white"
+                        }`}
                     >
                       {tab}
                     </button>
@@ -683,35 +1126,31 @@ export function AutoPartsStorefront({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-space-md">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3 sm:gap-space-md">
                 {visibleCategories.map((cat) => (
                   <button
                     key={cat.id}
                     type="button"
                     onClick={() => handleSelectCategory(cat.id, cat.name)}
-                    className={`group bg-slate-800/60 backdrop-blur-md border rounded-2xl p-space-md shadow-lg transition-all flex flex-col justify-between text-left cursor-pointer relative overflow-hidden ${
-                      activeCategory === cat.id
-                        ? "border-[#2563EB] bg-slate-800/95"
-                        : "border-slate-700/60 hover:border-[#2563EB] hover:bg-slate-800/90"
-                    }`}
+                    className={`group bg-slate-800/60 backdrop-blur-md border rounded-2xl p-3 sm:p-space-md shadow-lg transition-all flex flex-col justify-between text-left cursor-pointer relative overflow-hidden ${activeCategory === cat.id
+                      ? "border-[#8270F5] bg-slate-800/95"
+                      : "border-slate-700/60 hover:border-[#8270F5] hover:bg-slate-800/90"
+                      }`}
                   >
-                    <div className="w-full h-40 bg-gradient-to-b from-slate-900/60 to-slate-800/40 rounded-xl p-3 mb-space-sm flex items-center justify-center overflow-hidden border border-slate-700/40 group-hover:scale-105 transition-transform duration-300">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        alt={cat.name}
-                        className="max-h-full max-w-full object-contain drop-shadow-lg"
-                        src={cat.image}
-                      />
+                    <div className="w-full h-20 sm:h-36 bg-[#022457]/75 rounded-xl p-2 sm:p-3 mb-2 sm:mb-space-sm flex items-center justify-center overflow-hidden border border-slate-700/40 group-hover:scale-105 transition-transform duration-300">
+                      <span className="material-symbols-outlined text-[34px] sm:text-[52px] text-[#8270F5] group-hover:text-blue-300 transition-colors">
+                        {getCategoryIcon(cat.subtitle || cat.name)}
+                      </span>
                     </div>
                     <div>
-                      <h3 className="font-headline-sm text-base font-bold text-white group-hover:text-blue-300 transition-colors leading-snug">
+                      <h3 className="font-headline-sm text-sm sm:text-base font-bold text-white group-hover:text-blue-300 transition-colors leading-snug line-clamp-1">
                         {cat.name}
                       </h3>
-                      <p className="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                      <p className="hidden sm:block text-[11px] text-slate-400 mt-1 line-clamp-1">
                         {cat.subtitle}
                       </p>
-                      <span className="font-label-caps text-[10px] text-[#2563EB] group-hover:text-blue-300 uppercase tracking-wider inline-flex items-center gap-1 mt-2.5 font-medium">
-                        Explore parts{" "}
+                      <span className="font-label-caps text-[10px] text-[#8270F5] group-hover:text-blue-300 uppercase tracking-wider inline-flex items-center gap-1 mt-1.5 sm:mt-2.5 font-medium">
+                        {ui.exploreParts}{" "}
                         <span className="material-symbols-outlined text-[12px]">
                           arrow_forward
                         </span>
@@ -725,24 +1164,65 @@ export function AutoPartsStorefront({
 
           {/* SECTION 04: TOP-RATED GENUINE OEM PARTS */}
           <section
-            className="w-full bg-[#F8FAFC] py-space-xl border-y border-slate-200"
+            className="w-full bg-[#F7F8FC] py-space-xl border-y border-slate-200"
             id="oem-catalogue"
           >
             <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop">
               <div className="flex flex-col md:flex-row md:items-end justify-between mb-space-lg gap-space-md">
                 <div>
-                  <div className="inline-flex items-center gap-space-xs px-2.5 py-1 bg-blue-50 border border-blue-200 rounded text-[#2563EB] font-label-caps text-[11px] tracking-widest uppercase mb-space-xs font-semibold">
+                  <div className="inline-flex items-center gap-space-xs px-2.5 py-1 bg-[#F0EDFF] border border-[#8270F5]/30 rounded text-[#6954D9] font-label-caps text-[11px] tracking-widest uppercase mb-space-xs font-semibold">
                     REFERENCE CATALOG
                   </div>
-                  <h2 className="font-headline-lg text-3xl text-[#0F172A] font-bold tracking-tight">
+                  <h2 className="font-headline-lg text-3xl text-[#022457] font-bold tracking-tight">
                     Top-Rated Genuine OEM Parts
                   </h2>
                 </div>
 
-                <div className="flex items-center gap-space-sm">
-                  <span className="font-label-caps text-xs text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded">
+                <div className="flex flex-wrap items-center gap-2 sm:gap-space-sm">
+                  {!backendConnected && (
+                    <span className="font-label-caps text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded">
+                      Backend offline (http://localhost:3000)
+                    </span>
+                  )}
+                  <span className="font-label-caps text-xs text-slate-600 bg-white border border-slate-200 px-3 py-1.5 rounded max-w-full truncate">
                     Active filter: {filterLabel}
                   </span>
+                  <select
+                    aria-label="Sort parts"
+                    value={sortBy}
+                    onChange={(e) =>
+                      setSortBy(e.target.value as "newest" | "price_asc" | "price_desc")
+                    }
+                    className="font-label-caps text-xs text-slate-700 bg-white border border-slate-200 px-2.5 py-1.5 rounded cursor-pointer"
+                  >
+                    <option value="newest">Sort: Featured</option>
+                    <option value="price_asc">Price: Low to High</option>
+                    <option value="price_desc">Price: High to Low</option>
+                  </select>
+                  <div className="flex items-center border border-slate-200 rounded bg-white overflow-hidden">
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("grid")}
+                      aria-label="Grid view"
+                      className={`px-2.5 py-1.5 text-xs font-label-caps cursor-pointer ${viewMode === "grid"
+                        ? "bg-[#8270F5] text-white"
+                        : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                    >
+                      Grid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setViewMode("list")}
+                      aria-label="List view"
+                      className={`px-2.5 py-1.5 text-xs font-label-caps cursor-pointer ${viewMode === "list"
+                        ? "bg-[#8270F5] text-white"
+                        : "text-slate-600 hover:bg-slate-100"
+                        }`}
+                    >
+                      List
+                    </button>
+                  </div>
                   {filterLabel !== "Certified OEM Manufacturers" && (
                     <button
                       type="button"
@@ -755,7 +1235,7 @@ export function AutoPartsStorefront({
                         setParts(initialParts);
                         setFilterLabel("Certified OEM Manufacturers");
                       }}
-                      className="font-label-caps text-xs text-[#2563EB] hover:underline cursor-pointer"
+                      className="font-label-caps text-xs text-[#8270F5] hover:underline cursor-pointer"
                     >
                       Reset
                     </button>
@@ -764,12 +1244,23 @@ export function AutoPartsStorefront({
               </div>
 
               {isSearching ? (
-                <div className="py-16 text-center text-slate-500 font-label-caps text-xs uppercase tracking-wider">
-                  Querying OEM parts catalog...
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-white border border-slate-200 rounded-xl p-space-md space-y-3"
+                    >
+                      <div className="h-44 rounded-lg skeleton-shimmer" />
+                      <div className="h-3 w-1/2 rounded skeleton-shimmer" />
+                      <div className="h-5 w-4/5 rounded skeleton-shimmer" />
+                      <div className="h-7 w-1/3 rounded skeleton-shimmer" />
+                      <div className="h-10 rounded-lg skeleton-shimmer" />
+                    </div>
+                  ))}
                 </div>
-              ) : parts.length === 0 ? (
+              ) : displayedParts.length === 0 ? (
                 <div className="bg-white border border-slate-200 rounded-xl p-12 text-center">
-                  <p className="font-headline-sm text-lg font-bold text-[#0F172A]">
+                  <p className="font-headline-sm text-lg font-bold text-[#022457]">
                     No matching OEM parts found
                   </p>
                   <p className="text-sm text-slate-500 mt-1">
@@ -777,108 +1268,26 @@ export function AutoPartsStorefront({
                   </p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
-                  {parts.map((part) => {
-                    const isWishlisted = wishlist.includes(part.sku);
-                    return (
-                      <div
-                        key={part.sku}
-                        className="bg-white border border-slate-200 rounded-lg p-space-md flex flex-col justify-between shadow-sm hover:shadow-md transition-shadow relative group"
-                      >
-                        <div className="absolute top-3 left-3 z-10 bg-[#2563EB] text-white font-label-caps text-[10px] font-bold px-2 py-0.5 rounded uppercase">
-                          -{part.discountPercent}%
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => toggleWishlist(part.sku)}
-                          className={`absolute top-3 right-3 z-10 w-8 h-8 rounded-full flex items-center justify-center transition-colors cursor-pointer ${
-                            isWishlisted
-                              ? "bg-blue-50 text-[#2563EB]"
-                              : "bg-slate-100 hover:bg-slate-200 text-slate-500 hover:text-[#2563EB]"
-                          }`}
-                          title="Add to wishlist"
-                        >
-                          <span className="material-symbols-outlined text-[18px]">
-                            favorite
-                          </span>
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedSku(part.sku)}
-                          className="w-full h-44 bg-[#F8FAFC] rounded flex items-center justify-center overflow-hidden mb-space-sm p-3 border border-slate-100 cursor-pointer"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            alt={part.name}
-                            className="max-h-full object-contain group-hover:scale-105 transition-transform duration-300"
-                            src={part.image}
-                          />
-                        </button>
-
-                        <div className="space-y-space-xs flex-1 flex flex-col justify-between">
-                          <div>
-                            <div className="flex items-center justify-between text-slate-500 font-label-caps text-[11px] mb-1">
-                              <span className="font-bold text-[#0F172A]">
-                                {part.brand}
-                              </span>
-                              <span>SKU: {part.sku}</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => setSelectedSku(part.sku)}
-                              className="text-left cursor-pointer"
-                            >
-                              <h4 className="font-headline-sm text-base font-bold text-[#0F172A] hover:text-[#2563EB] transition-colors line-clamp-2 leading-snug">
-                                {part.name}
-                              </h4>
-                            </button>
-                            <div className="flex items-center gap-1.5 mt-1 text-slate-500 font-label-caps text-[11px]">
-                              <div className="flex text-[#2563EB]">
-                                {Array.from({ length: 5 }).map((_, i) => (
-                                  <span
-                                    key={i}
-                                    className="material-symbols-outlined text-[14px]"
-                                  >
-                                    star
-                                  </span>
-                                ))}
-                              </div>
-                              <span>
-                                {part.rating.toFixed(1)} ({part.reviewsCount}{" "}
-                                reviews)
-                              </span>
-                            </div>
-                          </div>
-
-                          <div className="pt-space-md">
-                            <div className="flex items-baseline gap-2 mb-space-xs">
-                              <span className="font-headline-lg text-2xl font-bold text-[#0F172A]">
-                                €{part.price.toFixed(2)}
-                              </span>
-                              <span className="text-sm text-slate-400 line-through">
-                                €{part.originalPrice.toFixed(2)}
-                              </span>
-                            </div>
-                            <div className="flex items-center gap-1 text-[11px] font-label-caps text-emerald-500 mb-space-sm font-medium">
-                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                              <span>In stock • {part.dispatchTime}</span>
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => handleAddToCart(part)}
-                              className="w-full h-10 bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition-colors font-semibold shadow-sm rounded-lg cursor-pointer"
-                            >
-                              <span className="material-symbols-outlined text-[17px]">
-                                add_shopping_cart
-                              </span>
-                              <span>Add to Cart</span>
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                <div
+                  className={
+                    viewMode === "list"
+                      ? "grid grid-cols-1 gap-space-md"
+                      : "grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-space-md"
+                  }
+                >
+                  {displayedParts.map((part) => (
+                    <PartCard
+                      key={part.id}
+                      part={part}
+                      viewMode={viewMode}
+                      isWishlisted={wishlist.includes(part.id)}
+                      isCompared={compareParts.some((p) => p.id === part.id)}
+                      onToggleWishlist={toggleWishlist}
+                      onToggleCompare={toggleCompare}
+                      onQuickView={(id) => setSelectedSku(id)}
+                      onAddToCart={(p) => void handleAddToCart(p)}
+                    />
+                  ))}
                 </div>
               )}
             </div>
@@ -892,15 +1301,15 @@ export function AutoPartsStorefront({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
               <div className="bg-white border border-slate-200 rounded-xl p-space-xl relative overflow-hidden flex flex-col justify-between shadow-sm">
                 <div className="space-y-space-sm max-w-md relative z-10">
-                  <span className="inline-block px-3 py-1 bg-slate-100 border border-slate-200 rounded-lg text-[#0F172A] font-label-caps text-[11px] uppercase tracking-wider font-semibold">
+                  <span className="inline-block px-3 py-1 bg-slate-100 border border-slate-200 rounded-lg text-[#022457] font-label-caps text-[11px] uppercase tracking-wider font-semibold">
                     WORKSHOP PROGRAM 2025
                   </span>
-                  <h3 className="font-headline-lg text-2xl font-bold text-[#0F172A] tracking-tight">
+                  <h3 className="font-headline-lg text-2xl font-bold text-[#022457] tracking-tight">
                     Premium Oil Service &amp; Inspection Packages
                   </h3>
                   <p className="text-slate-600">
                     Enjoy up to{" "}
-                    <span className="text-[#2563EB] font-bold">
+                    <span className="text-[#8270F5] font-bold">
                       35% off complete maintenance bundles
                     </span>{" "}
                     including 5L manufacturer-certified synthetic oil and 4 OEM
@@ -909,7 +1318,7 @@ export function AutoPartsStorefront({
                 </div>
                 <div className="pt-space-lg relative z-10">
                   <a
-                    className="h-11 px-space-md bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
+                    className="h-11 px-space-md bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
                     href="#workshop"
                   >
                     <span>View Service Bundles</span>
@@ -921,9 +1330,9 @@ export function AutoPartsStorefront({
                 <div className="absolute -right-8 -bottom-8 w-48 h-48 rounded-full bg-slate-100 opacity-60 pointer-events-none" />
               </div>
 
-              <div className="bg-[#1E293B] text-white border border-slate-700 rounded-xl p-space-xl relative overflow-hidden flex flex-col justify-between shadow-md">
+              <div className="bg-[#011B43] text-white border border-slate-700 rounded-xl p-space-xl relative overflow-hidden flex flex-col justify-between shadow-md">
                 <div className="space-y-space-sm max-w-md relative z-10">
-                  <span className="inline-block px-3 py-1 bg-[#2563EB] text-white rounded-lg font-label-caps text-[11px] uppercase tracking-wider font-semibold">
+                  <span className="inline-block px-3 py-1 bg-[#8270F5] text-white rounded-lg font-label-caps text-[11px] uppercase tracking-wider font-semibold">
                     SAFETY &amp; TRACK ENDURANCE
                   </span>
                   <h3 className="font-headline-lg text-2xl font-bold text-white tracking-tight">
@@ -937,7 +1346,7 @@ export function AutoPartsStorefront({
                 </div>
                 <div className="pt-space-lg relative z-10">
                   <a
-                    className="h-11 px-space-md bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
+                    className="h-11 px-space-md bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
                     href="#catalogue"
                   >
                     <span>Upgrade Braking Systems</span>
@@ -946,7 +1355,6 @@ export function AutoPartsStorefront({
                     </span>
                   </a>
                 </div>
-                <div className="absolute right-0 top-0 bottom-0 w-1/3 bg-gradient-to-l from-blue-900/20 to-transparent pointer-events-none" />
               </div>
             </div>
           </section>
@@ -955,10 +1363,10 @@ export function AutoPartsStorefront({
           <section className="w-full bg-white py-space-xl border-y border-slate-200">
             <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop">
               <div className="text-center max-w-2xl mx-auto mb-space-xl space-y-space-xs">
-                <span className="font-label-caps text-[11px] uppercase tracking-widest text-[#2563EB] font-bold">
+                <span className="font-label-caps text-[11px] uppercase tracking-widest text-[#8270F5] font-bold">
                   AutoParts Excellence
                 </span>
-                <h2 className="font-headline-lg text-3xl text-[#0F172A] font-bold tracking-tight">
+                <h2 className="font-headline-lg text-3xl text-[#022457] font-bold tracking-tight">
                   Why Drivers &amp; Garages Trust Us
                 </h2>
                 <p className="text-slate-600">
@@ -972,14 +1380,14 @@ export function AutoPartsStorefront({
                 {TRUST_PILLARS.map((item) => (
                   <div
                     key={item.title}
-                    className="bg-[#F8FAFC] border border-slate-200 p-space-md rounded-lg flex flex-col space-y-space-xs shadow-sm"
+                    className="bg-[#F7F8FC] border border-slate-200 p-space-md rounded-lg flex flex-col space-y-space-xs shadow-sm"
                   >
-                    <div className="w-10 h-10 rounded bg-[#2563EB] text-white flex items-center justify-center mb-1">
+                    <div className="w-10 h-10 rounded bg-[#8270F5] text-white flex items-center justify-center mb-1">
                       <span className="material-symbols-outlined text-[20px]">
                         {item.icon}
                       </span>
                     </div>
-                    <h4 className="font-headline-sm text-base font-bold text-[#0F172A]">
+                    <h4 className="font-headline-sm text-base font-bold text-[#022457]">
                       {item.title}
                     </h4>
                     <p className="text-sm text-slate-600 leading-relaxed">
@@ -995,23 +1403,23 @@ export function AutoPartsStorefront({
           <section className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop py-space-xl w-full">
             <div className="flex flex-col md:flex-row md:items-end justify-between mb-space-xl gap-space-md">
               <div>
-                <div className="inline-flex items-center gap-space-xs px-2.5 py-1 bg-blue-50 border border-blue-200 rounded text-[#2563EB] font-label-caps text-[11px] tracking-widest uppercase mb-space-xs font-semibold">
+                <div className="inline-flex items-center gap-space-xs px-2.5 py-1 bg-blue-50 border border-blue-200 rounded text-[#8270F5] font-label-caps text-[11px] tracking-widest uppercase mb-space-xs font-semibold">
                   Customer Trust
                 </div>
-                <h2 className="font-headline-lg text-3xl text-[#0F172A] font-bold tracking-tight">
+                <h2 className="font-headline-lg text-3xl text-[#022457] font-bold tracking-tight">
                   Verified Driver Reviews
                 </h2>
               </div>
 
               <div className="flex items-center gap-space-md bg-white border border-slate-200 p-space-sm px-space-md rounded-lg shadow-sm">
-                <div className="font-headline-lg text-2xl font-bold text-[#0F172A] leading-none font-mono">
+                <div className="font-headline-lg text-2xl font-bold text-[#022457] leading-none font-mono">
                   4.8
                   <span className="text-slate-500 text-base font-normal">
                     /5
                   </span>
                 </div>
                 <div className="text-left text-[12px] text-slate-600">
-                  <div className="flex text-[#2563EB]">
+                  <div className="flex text-[#8270F5]">
                     {Array.from({ length: 5 }).map((_, i) => (
                       <span
                         key={i}
@@ -1034,7 +1442,7 @@ export function AutoPartsStorefront({
                 >
                   <div className="space-y-space-sm">
                     <div className="flex items-center justify-between">
-                      <div className="flex text-[#2563EB]">
+                      <div className="flex text-[#8270F5]">
                         {Array.from({ length: review.rating }).map((_, i) => (
                           <span
                             key={i}
@@ -1048,17 +1456,17 @@ export function AutoPartsStorefront({
                         {review.dateLabel}
                       </span>
                     </div>
-                    <p className="text-sm text-[#0F172A] leading-relaxed italic">
+                    <p className="text-sm text-[#022457] leading-relaxed italic">
                       {review.quote}
                     </p>
                   </div>
 
                   <div className="pt-space-md flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center font-headline-md text-base font-bold text-[#2563EB]">
+                    <div className="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center font-headline-md text-base font-bold text-[#8270F5]">
                       {review.initial}
                     </div>
                     <div>
-                      <h5 className="font-headline-sm text-sm font-bold text-[#0F172A]">
+                      <h5 className="font-headline-sm text-sm font-bold text-[#022457]">
                         {review.author}
                       </h5>
                       <span className="text-[12px] text-slate-500">
@@ -1076,10 +1484,10 @@ export function AutoPartsStorefront({
             className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop pb-space-xl w-full"
             id="workshop"
           >
-            <div className="bg-[#1E293B] text-white rounded-2xl p-space-xl relative overflow-hidden shadow-xl border border-slate-700">
+            <div className="bg-[#011B43] text-white rounded-2xl p-space-xl relative overflow-hidden shadow-xl border border-slate-700">
               <div className="max-w-2xl relative z-10 space-y-space-md">
                 <div className="inline-flex items-center gap-2 px-3 py-1 bg-white/10 backdrop-blur rounded-lg text-blue-300 font-label-caps text-[11px] uppercase tracking-wider border border-white/10">
-                  <span className="w-2 h-2 rounded-full bg-[#2563EB]" />
+                  <span className="w-2 h-2 rounded-full bg-[#8270F5]" />
                   Privileges &amp; Technical Bulletins
                 </div>
                 <h2 className="font-headline-lg text-3xl text-white font-bold tracking-tight">
@@ -1105,13 +1513,13 @@ export function AutoPartsStorefront({
                     <input
                       value={newsletterEmail}
                       onChange={(e) => setNewsletterEmail(e.target.value)}
-                      className="h-12 px-4 bg-[#0F172A] border border-slate-700 text-white placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#2563EB] flex-1 rounded-lg"
+                      className="h-12 px-4 bg-[#022457] border border-slate-700 text-white placeholder:text-slate-500 text-sm focus:outline-none focus:ring-2 focus:ring-[#8270F5] flex-1 rounded-lg"
                       placeholder="Enter your business or personal email..."
                       required
                       type="email"
                     />
                     <button
-                      className="h-12 px-space-lg bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm font-semibold rounded-lg cursor-pointer"
+                      className="h-12 px-space-lg bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm font-semibold rounded-lg cursor-pointer"
                       type="submit"
                     >
                       <span>Join the Circle</span>
@@ -1136,20 +1544,17 @@ export function AutoPartsStorefront({
       </main>
 
       {/* FOOTER */}
-      <footer className="w-full bg-[#1E293B] text-slate-300 pt-space-xl pb-space-lg border-t border-slate-700/80">
+      <footer className="w-full bg-[#011B43] text-slate-300 pt-space-xl pb-space-lg border-t border-slate-700/80">
         <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-space-xl pb-space-xl border-b border-slate-700">
             <div className="lg:col-span-2 space-y-space-md">
               <div className="flex items-center gap-space-sm">
-                <div className="w-9 h-9 bg-[#2563EB] flex items-center justify-center rounded-lg relative overflow-hidden">
-                  <span className="font-headline-md text-lg text-white font-bold tracking-tighter">
-                    AP
-                  </span>
-                  <div className="absolute bottom-0 right-0 w-2 h-2 bg-blue-300" />
-                </div>
-                <span className="font-headline-md text-xl tracking-tight text-white font-bold">
-                  AutoParts<span className="text-[#2563EB]">.fr</span>
-                </span>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/triio-logo-dark.svg"
+                  alt="Thriio Parts"
+                  className="h-9 w-auto object-contain"
+                />
               </div>
               <p className="text-sm text-slate-400 max-w-sm leading-relaxed">
                 European distributor of certified genuine OEM components and
@@ -1157,12 +1562,12 @@ export function AutoPartsStorefront({
                 engineering and road reliability.
               </p>
               <div className="flex items-center gap-space-sm pt-space-xs">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#0F172A] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#2563EB]" />
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#8270F5]" />
                   100% OEM Certified
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#0F172A] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="material-symbols-outlined text-[13px] text-[#2563EB]">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
+                  <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
                     lock
                   </span>
                   VIN &amp; SIV Verified
@@ -1175,22 +1580,22 @@ export function AutoPartsStorefront({
                 Specialized Catalogue
               </h4>
               <ul className="space-y-space-sm text-sm">
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   High Performance Braking
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Engine &amp; Timing Systems
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Filtration &amp; Service Kits
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Suspension &amp; Road Handling
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Exhaust &amp; Emission Controls
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Lighting &amp; Electronics
                 </li>
               </ul>
@@ -1201,22 +1606,22 @@ export function AutoPartsStorefront({
                 Official Marques
               </h4>
               <ul className="space-y-space-sm text-sm">
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   BMW Group &amp; M Performance
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Peugeot &amp; Stellantis
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Renault &amp; Alpine OEM
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Mercedes-Benz &amp; AMG
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Volkswagen &amp; Audi Sport
                 </li>
-                <li className="hover:text-[#2563EB] transition-colors cursor-pointer">
+                <li className="hover:text-[#8270F5] transition-colors cursor-pointer">
                   Toyota &amp; BYD Motors
                 </li>
               </ul>
@@ -1232,14 +1637,14 @@ export function AutoPartsStorefront({
               </p>
               <div className="space-y-space-xs">
                 <input
-                  className="w-full h-10 px-space-sm bg-[#0F172A] border border-slate-700 text-white placeholder:text-slate-500 text-sm rounded-lg focus:outline-none focus:border-[#2563EB]"
+                  className="w-full h-10 px-space-sm bg-[#022457] border border-slate-700 text-white placeholder:text-slate-500 text-sm rounded-lg focus:outline-none focus:border-[#8270F5]"
                   placeholder="Your email address..."
                   type="email"
                 />
                 <button
                   type="button"
                   onClick={() => setNewsletterSubscribed(true)}
-                  className="w-full h-10 bg-[#2563EB] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-space-xs font-semibold cursor-pointer"
+                  className="w-full h-10 bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-space-xs font-semibold cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     send
@@ -1253,7 +1658,7 @@ export function AutoPartsStorefront({
           <div className="pt-space-lg flex flex-col md:flex-row items-center justify-between gap-space-md text-sm text-slate-400">
             <div className="flex flex-wrap items-center gap-space-md font-label-caps text-[11px] uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-1 text-slate-300">
-                <span className="material-symbols-outlined text-[14px] text-[#2563EB]">
+                <span className="material-symbols-outlined text-[14px] text-[#8270F5]">
                   verified_user
                 </span>
                 100% SSL Secure Checkout
@@ -1293,6 +1698,141 @@ export function AutoPartsStorefront({
           onClose={() => setSelectedSku(null)}
           onAddToCart={handleAddToCart}
         />
+      )}
+
+      <AuthModal
+        open={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onAuthenticated={(u) => {
+          setUser(u);
+          void refreshCart();
+          void refreshWishlist();
+        }}
+      />
+
+      <CartDrawer
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        items={cartItems}
+        totalCents={cartTotalCents}
+        currency={cartCurrency}
+        isAuthenticated={Boolean(user)}
+        onRequireAuth={() => {
+          setCartOpen(false);
+          setAuthModalOpen(true);
+        }}
+        onRemoveItem={handleRemoveFromCart}
+        onCheckoutSuccess={refreshCart}
+      />
+
+      {compareParts.length > 0 && (
+        <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 bg-[#022457]/95 backdrop-blur-md border border-slate-700 text-white rounded-2xl px-3.5 sm:px-4 py-2.5 sm:py-3 shadow-2xl flex items-center justify-between gap-3 sm:gap-4 w-[calc(100%-24px)] sm:w-auto max-w-[95vw] whitespace-nowrap">
+          <span className="font-label-caps text-xs uppercase text-slate-300">
+            Compare ({compareParts.length}/3)
+          </span>
+          <div className="hidden sm:flex items-center gap-2 text-xs">
+            {compareParts.map((p) => (
+              <span key={p.id} className="px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 truncate max-w-[140px]">
+                {p.name}
+              </span>
+            ))}
+          </div>
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => setCompareOpen(true)}
+              className="liquid-glass-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              Compare Now
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setCompareParts([]);
+                setCompareOpen(false);
+              }}
+              className="text-xs text-slate-400 hover:text-white cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </div>
+      )}
+
+      {compareOpen && compareParts.length > 0 && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-[#022457]/75 backdrop-blur-sm p-4"
+          onClick={() => setCompareOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Compare parts"
+        >
+          <div
+            className="w-full max-w-3xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between px-6 py-4 bg-[#011B43] text-white">
+              <strong className="font-label-caps text-xs uppercase tracking-wider">
+                Side-by-Side Comparison
+              </strong>
+              <button
+                type="button"
+                onClick={() => setCompareOpen(false)}
+                className="text-slate-300 hover:text-white cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="p-6 overflow-x-auto">
+              <table className="w-full text-sm text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200">
+                    <th className="py-2 pr-4 text-slate-500 font-label-caps text-xs uppercase">Spec</th>
+                    {compareParts.map((p) => (
+                      <th key={p.id} className="py-2 px-3 font-bold text-[#022457]">
+                        {p.name}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  <tr>
+                    <td className="py-2.5 pr-4 text-slate-500">Price</td>
+                    {compareParts.map((p) => (
+                      <td key={p.id} className="py-2.5 px-3 font-bold text-[#8270F5]">
+                        {p.currency === "USD" ? "$" : "€"}{p.price.toFixed(2)}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-slate-500">Brand / Condition</td>
+                    {compareParts.map((p) => (
+                      <td key={p.id} className="py-2.5 px-3 uppercase text-xs">
+                        {p.brand} ({p.condition ?? "OEM"})
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-slate-500">OEM Reference</td>
+                    {compareParts.map((p) => (
+                      <td key={p.id} className="py-2.5 px-3 font-mono text-xs">
+                        {p.oemRef}
+                      </td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-4 text-slate-500">Dispatch</td>
+                    {compareParts.map((p) => (
+                      <td key={p.id} className="py-2.5 px-3 text-xs text-emerald-600">
+                        {p.dispatchTime}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );
