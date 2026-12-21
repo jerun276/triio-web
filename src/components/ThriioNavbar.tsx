@@ -4,6 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  getSavedLang,
+  saveLang,
+  subscribeSavedLang,
+  UI_TEXT,
+  type Lang,
+} from "@/lib/i18n";
+import {
   getSavedVehicle,
   saveVehicle,
   subscribeSavedVehicle,
@@ -70,6 +77,26 @@ export function ThriioNavbar({
   onLogout,
 }: ThriioNavbarProps) {
   const pathname = usePathname() || "/";
+  const [activeLang, setActiveLang] = useState<Lang>(lang);
+  const t = UI_TEXT[activeLang];
+
+  useEffect(() => {
+    queueMicrotask(() => setActiveLang(getSavedLang()));
+    return subscribeSavedLang((next) => {
+      setActiveLang(next);
+      onToggleLang(next);
+    });
+  }, [onToggleLang]);
+
+  const navLabels: Record<string, string> = {
+    "/": t.navHome,
+    "/categories": t.navCategories,
+    "/vehicle-parts": t.navVehicleParts,
+    "/orders": t.navBuyers,
+    "/become-a-seller": t.navSellers,
+    "/about": t.navAbout,
+    "/contact": t.navContact,
+  };
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [savedVehicle, setSavedVehicle] = useState<SavedVehicle | null>(null);
 
@@ -115,7 +142,7 @@ export function ThriioNavbar({
                     : "text-slate-200 hover:text-white hover:bg-white/10"
                 }`}
               >
-                {item.label}
+                {navLabels[item.href] ?? item.label}
               </Link>
             );
           })}
@@ -149,14 +176,19 @@ export function ThriioNavbar({
           )}
           <button
             type="button"
-            onClick={() => onToggleLang(lang === "EN" ? "FR" : "EN")}
+            onClick={() => {
+              const next: Lang = activeLang === "EN" ? "FR" : "EN";
+              saveLang(next);
+              setActiveLang(next);
+              onToggleLang(next);
+            }}
             className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
             title="Switch language"
           >
             <span className="material-symbols-outlined text-[16px]">
               language
             </span>
-            <span>{lang}</span>
+            <span>{activeLang}</span>
           </button>
 
           <button

@@ -7,6 +7,12 @@ import { useCallback, useEffect, useState } from "react";
 import type { Part } from "@/data/parts";
 import type { BackendCategory, BackendMake, BackendModel } from "@/lib/backend";
 import {
+  getSavedLang,
+  subscribeSavedLang,
+  UI_TEXT,
+  type Lang,
+} from "@/lib/i18n";
+import {
   formatVehicleLabel,
   getSavedVehicle,
   saveVehicle,
@@ -56,7 +62,13 @@ export function HomeClient({
   featuredParts,
 }: HomeClientProps) {
   const router = useRouter();
-  const [lang, setLang] = useState<"EN" | "FR">("EN");
+  const [lang, setLang] = useState<Lang>("EN");
+  const t = UI_TEXT[lang];
+
+  useEffect(() => {
+    queueMicrotask(() => setLang(getSavedLang()));
+    return subscribeSavedLang(setLang);
+  }, []);
   const [searchTab, setSearchTab] = useState<"vehicle" | "vin">("vehicle");
   const [query, setQuery] = useState("");
   const [makeId, setMakeId] = useState("");
@@ -379,14 +391,13 @@ export function HomeClient({
         <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-10 pt-14 sm:pt-20 pb-10 sm:pb-12">
           <div className="max-w-2xl space-y-5">
             <h1 className="text-4xl sm:text-5xl lg:text-[56px] font-extrabold tracking-tight leading-[1.08]">
-              <span className="block text-white">Right Parts.</span>
+              <span className="block text-white">{t.heroLine1}</span>
               <span className="block bg-gradient-to-r from-[#8B7BFF] via-[#5B8DEF] to-[#11B7A3] bg-clip-text text-transparent">
-                Smarter Connections.
+                {t.heroLine2}
               </span>
             </h1>
             <p className="text-base sm:text-lg text-slate-200 max-w-xl leading-relaxed">
-              Buy and sell automotive parts with confidence.
-              <br className="hidden sm:inline" /> Fast. Secure. Across the region.
+              {t.heroSubtitle}
             </p>
 
             {/* Hero 2-Row Search Card with Vehicle / Plate-VIN Toggle */}
@@ -573,13 +584,14 @@ export function HomeClient({
         <section>
           <div className="flex items-center justify-between gap-4 mb-5">
             <h2 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#0F172A]">
-              Shop by <span className="text-[#5B3DF5]">Category</span>
+              {t.shopByCategory}{" "}
+              <span className="text-[#5B3DF5]">{t.categoryWord}</span>
             </h2>
             <Link
               href="/categories"
               className="text-sm font-semibold text-[#5B3DF5] hover:underline inline-flex items-center gap-1 shrink-0"
             >
-              <span>View All Categories</span>
+              <span>{t.viewAllCategories}</span>
               <span className="material-symbols-outlined text-[18px]">
                 arrow_forward
               </span>
@@ -613,13 +625,14 @@ export function HomeClient({
           <section>
             <div className="flex items-center justify-between gap-4 mb-5">
               <h2 className="text-2xl sm:text-[28px] font-extrabold tracking-tight text-[#0F172A]">
-                Popular <span className="text-[#5B3DF5]">Auto Parts</span>
+                {t.popularParts}{" "}
+                <span className="text-[#5B3DF5]">{t.autoPartsWord}</span>
               </h2>
               <Link
                 href="/browse"
                 className="text-sm font-semibold text-[#5B3DF5] hover:underline inline-flex items-center gap-1 shrink-0"
               >
-                <span>Browse All Parts</span>
+                <span>{t.browseAllParts}</span>
                 <span className="material-symbols-outlined text-[18px]">
                   arrow_forward
                 </span>

@@ -584,6 +584,7 @@ export function SellerClient() {
                       <div className="flex flex-wrap gap-2">
                         {selectedListing.photos.map((ph) => (
                           <div key={ph.id} className="relative w-16 h-16 rounded overflow-hidden border border-slate-700">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img src={toProxyMediaUrl(ph.url)} alt="" className="w-full h-full object-cover" />
                             <button
                               type="button"

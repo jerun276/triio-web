@@ -20,7 +20,7 @@ export function DownloadAppClient() {
               <span className="material-symbols-outlined text-[16px] text-[#8270F5]">
                 smartphone
               </span>
-              Thriio Mobile App
+              Thriio Mobile App • Coming Soon
             </span>
 
             <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight leading-[1.08]">
