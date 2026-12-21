@@ -4,7 +4,23 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { toProxyMediaUrl } from "@/lib/backend";
 
-type SellerTab = "listings" | "orders" | "payouts";
+type SellerTab = "listings" | "orders" | "payouts" | "requests" | "disputes";
+
+interface SellerPartRequest {
+  id: string;
+  title?: string;
+  description?: string;
+  status: string;
+  created_at?: string;
+}
+
+interface SellerDispute {
+  id: string;
+  order_id?: string;
+  reason?: string;
+  status: string;
+  created_at?: string;
+}
 
 interface SellerListing {
   id: string;
@@ -78,6 +94,10 @@ export function SellerClient() {
   const [listings, setListings] = useState<SellerListing[]>([]);
   const [orders, setOrders] = useState<SellerOrder[]>([]);
   const [payouts, setPayouts] = useState<SellerPayout[]>([]);
+  const [requests, setRequests] = useState<SellerPartRequest[]>([]);
+  const [disputes, setDisputes] = useState<SellerDispute[]>([]);
+  const [offerDrafts, setOfferDrafts] = useState<Record<string, { priceEur: string; message: string }>>({});
+  const [disputeReplies, setDisputeReplies] = useState<Record<string, string>>({});
 
   const [categories, setCategories] = useState<CategoryItem[]>([]);
   const [makes, setMakes] = useState<MakeItem[]>([]);
@@ -101,10 +121,12 @@ export function SellerClient() {
   async function reloadSellerData() {
     setError(null);
     try {
-      const [lRes, oRes, pRes] = await Promise.all([
+      const [lRes, oRes, pRes, rRes, dRes] = await Promise.all([
         fetch("/api/seller/listings"),
         fetch("/api/seller/orders"),
         fetch("/api/seller/payouts"),
+        fetch("/api/seller/requests"),
+        fetch("/api/seller/disputes"),
       ]);
       if (lRes.status === 401 || lRes.status === 403) {
         setError("Sign in with a verified seller account to use the Seller Portal.");
@@ -113,6 +135,8 @@ export function SellerClient() {
       if (lRes.ok) setListings(((await lRes.json()).items ?? []) as SellerListing[]);
       if (oRes.ok) setOrders(((await oRes.json()).items ?? []) as SellerOrder[]);
       if (pRes.ok) setPayouts(((await pRes.json()).items ?? []) as SellerPayout[]);
+      if (rRes.ok) setRequests(((await rRes.json()).items ?? []) as SellerPartRequest[]);
+      if (dRes.ok) setDisputes(((await dRes.json()).items ?? []) as SellerDispute[]);
     } catch {
       setError("Unable to reach seller services.");
     } finally {
@@ -328,6 +352,8 @@ export function SellerClient() {
               ["listings", `Listings (${listings.length})`],
               ["orders", `Incoming Orders (${orders.length})`],
               ["payouts", `Payouts (${payouts.length})`],
+              ["requests", `Part Requests (${requests.length})`],
+              ["disputes", `Disputes (${disputes.length})`],
             ] as Array<[SellerTab, string]>
           ).map(([id, label]) => (
             <button
@@ -678,6 +704,173 @@ export function SellerClient() {
                       </div>
                     </div>
                   ))
+                )}
+              </div>
+            )}
+
+            {tab === "requests" && (
+              <div className="space-y-3">
+                {requests.length === 0 ? (
+                  <p className="text-slate-400 text-sm">No open buyer part requests right now.</p>
+                ) : (
+                  requests.map((r) => {
+                    const draft = offerDrafts[r.id] ?? { priceEur: "", message: "" };
+                    return (
+                      <div key={r.id} className="p-4 rounded-xl border border-slate-800 bg-[#011B43] space-y-3 text-sm">
+                        <div className="flex justify-between items-start gap-3">
+                          <div>
+                            <div className="font-semibold">{r.title || `Request ${r.id}`}</div>
+                            {r.description && (
+                              <p className="text-xs text-slate-300 mt-0.5">{r.description}</p>
+                            )}
+                          </div>
+                          <span className="text-xs px-2.5 py-0.5 rounded-full border border-slate-700 text-slate-300 uppercase">
+                            {r.status}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-2">
+                          <input
+                            type="number"
+                            min={0}
+                            step="0.01"
+                            placeholder="Offer price (EUR)"
+                            value={draft.priceEur}
+                            onChange={(e) =>
+                              setOfferDrafts((prev) => ({
+                                ...prev,
+                                [r.id]: { ...draft, priceEur: e.target.value },
+                              }))
+                            }
+                            className="w-36 px-3 py-1.5 rounded-lg bg-[#022457] border border-slate-700 text-xs"
+                          />
+                          <input
+                            type="text"
+                            placeholder="Note to buyer (optional)"
+                            value={draft.message}
+                            onChange={(e) =>
+                              setOfferDrafts((prev) => ({
+                                ...prev,
+                                [r.id]: { ...draft, message: e.target.value },
+                              }))
+                            }
+                            className="flex-1 min-w-[180px] px-3 py-1.5 rounded-lg bg-[#022457] border border-slate-700 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const cents = Math.round(Number(draft.priceEur || "0") * 100);
+                              if (!cents || cents <= 0) {
+                                setError("Enter a valid offer price.");
+                                return;
+                              }
+                              setError(null);
+                              setNotice(null);
+                              fetch(`/api/seller/requests/${encodeURIComponent(r.id)}/offers`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({
+                                  price_cents: cents,
+                                  currency: "EUR",
+                                  message: draft.message.trim() || undefined,
+                                }),
+                              })
+                                .then(async (res) => {
+                                  if (!res.ok) {
+                                    const d = await res.json().catch(() => ({}));
+                                    setError(d.error || "Failed to send offer.");
+                                    return;
+                                  }
+                                  setNotice("Offer sent to buyer.");
+                                  setOfferDrafts((prev) => ({
+                                    ...prev,
+                                    [r.id]: { priceEur: "", message: "" },
+                                  }));
+                                  await reloadSellerData();
+                                })
+                                .catch(() => setError("Network error while sending offer."));
+                            }}
+                            className="px-3.5 py-1.5 rounded-lg bg-[#8270F5] hover:bg-[#6D5AE6] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Send Offer
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            )}
+
+            {tab === "disputes" && (
+              <div className="space-y-3">
+                {disputes.length === 0 ? (
+                  <p className="text-slate-400 text-sm">No seller disputes open.</p>
+                ) : (
+                  disputes.map((d) => {
+                    const reply = disputeReplies[d.id] ?? "";
+                    return (
+                      <div key={d.id} className="p-4 rounded-xl border border-slate-800 bg-[#011B43] space-y-3 text-sm">
+                        <div className="flex justify-between items-start gap-3">
+                          <div>
+                            <div className="font-semibold">
+                              Dispute <code>{d.id}</code>
+                              {d.order_id && (
+                                <span className="text-xs text-slate-400 ml-2">
+                                  Order {d.order_id}
+                                </span>
+                              )}
+                            </div>
+                            {d.reason && (
+                              <p className="text-xs text-slate-300 mt-0.5">{d.reason}</p>
+                            )}
+                          </div>
+                          <span className="text-xs px-2.5 py-0.5 rounded-full border border-amber-500/40 text-amber-300 uppercase">
+                            {d.status}
+                          </span>
+                        </div>
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Write a reply to the buyer/support..."
+                            value={reply}
+                            onChange={(e) =>
+                              setDisputeReplies((prev) => ({
+                                ...prev,
+                                [d.id]: e.target.value,
+                              }))
+                            }
+                            className="flex-1 px-3 py-1.5 rounded-lg bg-[#022457] border border-slate-700 text-xs"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (!reply.trim()) return;
+                              setError(null);
+                              setNotice(null);
+                              fetch(`/api/seller/disputes/${encodeURIComponent(d.id)}/messages`, {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                body: JSON.stringify({ message: reply.trim() }),
+                              })
+                                .then(async (res) => {
+                                  if (!res.ok) {
+                                    const body = await res.json().catch(() => ({}));
+                                    setError(body.error || "Failed to send message.");
+                                    return;
+                                  }
+                                  setNotice("Dispute reply sent.");
+                                  setDisputeReplies((prev) => ({ ...prev, [d.id]: "" }));
+                                })
+                                .catch(() => setError("Network error while sending reply."));
+                            }}
+                            className="px-3.5 py-1.5 rounded-lg bg-[#8270F5] hover:bg-[#6D5AE6] text-white text-xs font-semibold cursor-pointer"
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
                 )}
               </div>
             )}

@@ -25,15 +25,40 @@ const jetbrainsMono = JetBrains_Mono({
 
 const poppins = Poppins({
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["600", "700", "800", "900"],
   variable: "--font-poppins",
   display: "swap",
 });
 
+const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://thriio.com";
+
 export const metadata: Metadata = {
-  title: "AutoParts International - Genuine OEM & High-Precision Car Parts",
+  metadataBase: new URL(SITE_URL),
+  title: {
+    default: "Thriio — Right Parts. Smarter Connections.",
+    template: "%s | Thriio",
+  },
   description:
-    "Genuine OEM and certified aftermarket replacement parts for all vehicle marques. Precision engineering, manufacturer compliance, and 24h express dispatch across Europe.",
+    "Buy and sell genuine OEM and verified aftermarket automotive parts with confidence. Fast, secure, and compatible across vehicles and garages.",
+  openGraph: {
+    type: "website",
+    siteName: "Thriio",
+    title: "Thriio — Right Parts. Smarter Connections.",
+    description:
+      "Verified automotive parts marketplace connecting vehicle owners, mechanics, and trusted garages.",
+    images: [{ url: "/hero-car.jpg", width: 1200, height: 630, alt: "Thriio" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Thriio — Right Parts. Smarter Connections.",
+    description:
+      "Verified automotive parts marketplace connecting vehicle owners, mechanics, and trusted garages.",
+    images: ["/hero-car.jpg"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { AutoPartsStorefront } from "@/components/AutoPartsStorefront";
+import { HomeClient } from "@/components/HomeClient";
 import type { Part } from "@/data/parts";
 import {
   backendFetch,
@@ -9,52 +9,55 @@ import {
   type BackendMake,
 } from "@/lib/backend";
 
-async function loadInitialStorefrontData(): Promise<{
-  parts: Part[];
-  makes: BackendMake[];
+async function loadHomeData(): Promise<{
   categories: BackendCategory[];
-  backendConnected: boolean;
+  makes: BackendMake[];
+  featuredParts: Part[];
 }> {
   try {
-    const [searchRes, makesRes, catsRes] = await Promise.all([
-      backendFetch("/search/listings?page=1&page_size=20"),
-      backendFetch("/catalogue/makes"),
+    const [catsRes, makesRes, featuredRes, partsRes] = await Promise.all([
       backendFetch("/catalogue/categories"),
+      backendFetch("/catalogue/makes"),
+      backendFetch("/public/featured"),
+      backendFetch("/search/listings?page=1&page_size=8"),
     ]);
-
-    if (!searchRes.ok) {
-      return { parts: [], makes: [], categories: [], backendConnected: false };
-    }
-
-    const searchData: { items: BackendListingCard[] } = await searchRes.json();
-    const makesData: { items: BackendMake[] } = makesRes.ok
-      ? await makesRes.json()
-      : { items: [] };
     const catsData: { items: BackendCategory[] } = catsRes.ok
       ? await catsRes.json()
       : { items: [] };
+    const makesData: { items: BackendMake[] } = makesRes.ok
+      ? await makesRes.json()
+      : { items: [] };
+    const featuredData: { items?: BackendListingCard[] } = featuredRes.ok
+      ? await featuredRes.json()
+      : {};
+    const partsData: { items: BackendListingCard[] } = partsRes.ok
+      ? await partsRes.json()
+      : { items: [] };
+
+    const featuredItems =
+      Array.isArray(featuredData.items) && featuredData.items.length > 0
+        ? featuredData.items
+        : Array.isArray(partsData.items)
+          ? partsData.items
+          : [];
 
     return {
-      parts: searchData.items.map(mapBackendCardToPart),
-      makes: makesData.items,
-      categories: catsData.items,
-      backendConnected: true,
+      categories: Array.isArray(catsData.items) ? catsData.items : [],
+      makes: Array.isArray(makesData.items) ? makesData.items : [],
+      featuredParts: featuredItems.slice(0, 8).map(mapBackendCardToPart),
     };
   } catch {
-    return { parts: [], makes: [], categories: [], backendConnected: false };
+    return { categories: [], makes: [], featuredParts: [] };
   }
 }
 
-async function StorefrontLoader() {
-  const { parts, makes, categories, backendConnected } =
-    await loadInitialStorefrontData();
-
+async function HomeLoader() {
+  const { categories, makes, featuredParts } = await loadHomeData();
   return (
-    <AutoPartsStorefront
-      initialParts={parts}
-      initialMakes={makes}
-      initialCategories={categories}
-      backendConnected={backendConnected}
+    <HomeClient
+      categories={categories}
+      makes={makes}
+      featuredParts={featuredParts}
     />
   );
 }
@@ -63,12 +66,12 @@ export default function Home() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#022457] text-slate-300 flex items-center justify-center font-label-caps text-xs uppercase tracking-wider">
-          Loading parts marketplace...
+        <div className="min-h-screen bg-[#080D24] text-slate-300 flex items-center justify-center text-xs uppercase tracking-wider">
+          Loading Thriio Marketplace...
         </div>
       }
     >
-      <StorefrontLoader />
+      <HomeLoader />
     </Suspense>
   );
 }

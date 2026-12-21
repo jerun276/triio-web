@@ -209,6 +209,15 @@ html.dark .bg-white\/90 {
   background-color: #18181b !important;
 }
 
+html.dark .bg-slate-100,
+html.dark .bg-slate-50 {
+  background-color: #27272a !important;
+}
+
+html.dark .bg-blue-50 {
+  background-color: rgba(130, 112, 245, 0.16) !important;
+}
+
 html.dark .bg-slate-800\/60,
 html.dark .bg-slate-800\/80,
 html.dark .bg-slate-900\/80 {
@@ -264,4 +273,28 @@ html.dark .skeleton-shimmer {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }
+}
+
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #5B3DF5;
+  outline-offset: 2px;
 }
