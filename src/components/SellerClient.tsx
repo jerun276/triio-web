@@ -304,7 +304,7 @@ export function SellerClient() {
 
   return (
     <div className="min-h-screen bg-[#022457] text-slate-100">
-      <header className="border-b border-slate-800 bg-[#022457]/90 backdrop-blur">
+      <header className="border-b border-slate-800 bg-[#022457]">
         <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link href="/" className="text-sm font-semibold text-slate-200 hover:text-white flex items-center gap-2">
             <span className="material-symbols-outlined text-[18px] text-[#8270F5]">arrow_back</span>

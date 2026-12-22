@@ -180,7 +180,7 @@ export function AccountClient() {
 
   return (
     <div className="min-h-screen bg-[#022457] text-slate-100">
-      <header className="border-b border-slate-800 bg-[#022457]/90 backdrop-blur">
+      <header className="border-b border-slate-800 bg-[#022457]">
         <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
           <Link
             href="/"

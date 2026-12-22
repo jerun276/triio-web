@@ -164,17 +164,17 @@ export function PartCard({
           />
         </button>
 
-        <div className="absolute inset-x-2 bottom-2 flex gap-1.5 p-1.5 rounded-lg bg-slate-900/75 backdrop-blur-md border border-white/20 translate-y-12 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-200">
+        <div className="absolute inset-x-2 bottom-2 flex gap-1.5 p-1.5 rounded-lg bg-[#022457] border border-slate-700 translate-y-12 opacity-0 group-hover:translate-y-0 group-hover:opacity-100 transition-all duration-200">
           <button
             type="button"
             onClick={() => onQuickView(part.id)}
-            className="flex-1 py-1 rounded text-[11px] font-label-caps uppercase font-semibold text-white bg-white/15 hover:bg-white/25 cursor-pointer"
+            className="flex-1 py-1 rounded text-[11px] font-label-caps uppercase font-semibold text-white bg-[#062B66] hover:bg-slate-700 cursor-pointer"
           >
             Quick View
           </button>
           <Link
             href={`/parts/${part.id}`}
-            className="flex-1 py-1 rounded text-[11px] font-label-caps uppercase font-semibold text-center text-white bg-[#8270F5]/90 hover:bg-[#8270F5]"
+            className="flex-1 py-1 rounded text-[11px] font-label-caps uppercase font-semibold text-center text-white bg-[#8270F5] hover:bg-[#6D5AE6]"
           >
             Full Page
           </Link>
@@ -248,7 +248,7 @@ export function PartCard({
             <div className="flex items-center gap-1.5 mt-1 text-slate-500 font-label-caps text-[11px]">
               <div className="flex text-[#8270F5]">
                 {Array.from({ length: 5 }).map((_, i) => (
-                  <span key={i} className="material-symbols-outlined text-[14px]">
+                  <span key={i} className="material-symbols-outlined star-filled text-[14px]">
                     star
                   </span>
                 ))}

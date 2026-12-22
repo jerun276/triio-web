@@ -77,6 +77,10 @@
   font-family: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
 }
 
+.star-filled {
+  font-variation-settings: "FILL" 1, "wght" 500, "GRAD" 0, "opsz" 20;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -86,43 +90,34 @@
   scrollbar-width: none;
 }
 
-.liquid-glass-btn,
+.liquid-glass-btn {
+  position: relative;
+  overflow: hidden;
+  border-radius: 9999px !important;
+  background: #062B66;
+  border: 1px solid #1E3A8A;
+  box-shadow: 0 2px 6px rgba(2, 36, 87, 0.14);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+}
+
 .liquid-glass-btn-primary {
   position: relative;
   overflow: hidden;
   border-radius: 9999px !important;
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.22) 0%,
-    rgba(255, 255, 255, 0.06) 50%,
-    rgba(255, 255, 255, 0.14) 100%
-  );
-  backdrop-filter: blur(12px) saturate(180%);
-  -webkit-backdrop-filter: blur(12px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.8),
-    inset 0 -1.5px 2px rgba(255, 255, 255, 0.45),
-    inset 0 0 14px rgba(255, 255, 255, 0.16),
-    0 8px 20px rgba(2, 36, 87, 0.18),
-    0 2px 6px rgba(0, 0, 0, 0.08);
-  transition: transform 0.2s ease, box-shadow 0.25s ease, border-color 0.25s ease, background 0.25s ease, color 0.25s ease;
+  background: #8270F5;
+  color: #ffffff !important;
+  border: 1px solid #8270F5;
+  box-shadow: 0 4px 12px rgba(130, 112, 245, 0.28);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
 .liquid-glass-btn:hover,
 .liquid-glass-btn-primary:hover {
   transform: translateY(-1px);
-  color: #ffffff;
-  border-color: rgba(130, 112, 245, 0.8);
-  background: linear-gradient(
-    135deg,
-    rgba(130, 112, 245, 0.9) 0%,
-    rgba(17, 183, 163, 0.82) 100%
-  );
-  box-shadow:
-    inset 0 1.5px 1px rgba(255, 255, 255, 0.7),
-    inset 0 -1.5px 2px rgba(255, 255, 255, 0.35),
-    0 12px 28px rgba(130, 112, 245, 0.42);
+  color: #ffffff !important;
+  border-color: #6D5AE6;
+  background: #6D5AE6;
+  box-shadow: 0 8px 20px rgba(130, 112, 245, 0.32);
 }
 
 .liquid-glass-btn:active,
@@ -191,9 +186,15 @@ html.dark body {
 
 html.dark header,
 html.dark footer,
+html.dark .bg-\[\#011B43\],
 html.dark .bg-\[\#022457\],
-html.dark .bg-\[\#F8FAFC\] {
+html.dark .bg-\[\#F8FAFC\],
+html.dark .bg-\[\#F7F8FC\] {
   background-color: #09090b !important;
+}
+
+html.dark section.bg-white {
+  background-color: #111114 !important;
 }
 
 html.dark .bg-\[\#062B66\],
@@ -204,9 +205,49 @@ html.dark .bg-\[\#F1F5F9\] {
   background-color: #141417 !important;
 }
 
+html.dark .bg-\[\#0B357A\] {
+  background-color: #222228 !important;
+}
+
 html.dark .bg-white,
-html.dark .bg-white\/90 {
+html.dark .bg-white\/90,
+html.dark .trust-pillar-card {
   background-color: #18181b !important;
+}
+
+html.dark .bg-slate-100 {
+  background-color: #27272a !important;
+}
+
+html.dark .banner-decor-circle {
+  background-color: #27272a !important;
+  opacity: 0.25 !important;
+}
+
+html.dark .bg-\[\#F0EDFF\],
+html.dark .bg-blue-50,
+html.dark .bg-blue-100 {
+  background-color: #1e1b38 !important;
+}
+
+html.dark .text-\[\#6954D9\] {
+  color: #a78bfa !important;
+}
+
+html.dark .border-blue-200 {
+  border-color: #3b336b !important;
+}
+
+html.dark .bg-amber-50 {
+  background-color: #291d09 !important;
+}
+
+html.dark .text-amber-700 {
+  color: #fbbf24 !important;
+}
+
+html.dark .border-amber-200 {
+  border-color: #5c3f0e !important;
 }
 
 html.dark .bg-slate-800\/60,
@@ -243,7 +284,15 @@ html.dark .border-slate-100 {
   border-color: #27272a !important;
 }
 
+html.dark .liquid-glass-btn {
+  background: #18181b;
+  border-color: #27272a;
+  color: #fafafa !important;
+}
+
 html.dark .liquid-glass-btn-primary {
+  background: #8270F5;
+  border-color: #8270F5;
   color: #ffffff !important;
 }
 
@@ -257,11 +306,4 @@ html.dark .skeleton-shimmer {
   background-size: 800px 100%;
 }
 
-/* Mobile scrolling optimization: avoid dozens of simultaneous GPU backdrop-filter passes */
-@media (max-width: 640px) {
-  #oem-catalogue .liquid-glass-btn-primary,
-  #catalogue .backdrop-blur-md {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
-  }
-}
+
