@@ -354,7 +354,7 @@ export function StorybookWorkbench() {
                     </div>
                     <div>
                       <span className="font-label-caps text-[10px] uppercase text-slate-400">
-                        Section Headline — Space Grotesk
+                        Section Headline — Plus Jakarta Sans
                       </span>
                       <p className="font-headline-lg text-2xl font-bold mt-1">
                         Top-Rated Genuine OEM Parts

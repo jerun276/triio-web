@@ -466,14 +466,14 @@ export function AutoPartsStorefront({
           <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-8 flex items-center justify-between gap-2 text-slate-300 font-label-caps text-[11px]">
             <div className="flex items-center gap-space-lg min-w-0">
               <span className="flex items-center gap-space-xs truncate">
-                <span className="material-symbols-outlined text-[13px] text-[#8270F5] shrink-0">
+                <span className="material-symbols-outlined text-[13px] text-[#11B7A3] shrink-0">
                   local_shipping
                 </span>
                 <span className="truncate sm:hidden">24/48h EU Delivery</span>
                 <span className="hidden sm:inline">{ui.delivery}</span>
               </span>
               <span className="hidden md:flex items-center gap-space-xs shrink-0">
-                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
+                <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
                   verified
                 </span>
                 {ui.certified}
@@ -482,7 +482,7 @@ export function AutoPartsStorefront({
 
             <div className="flex items-center gap-space-lg shrink-0">
               <span className="hidden lg:flex items-center gap-space-xs">
-                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
+                <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
                   assignment_return
                 </span>
                 {ui.returns}
@@ -491,7 +491,7 @@ export function AutoPartsStorefront({
                 className="hidden sm:flex items-center gap-space-xs hover:text-white transition-colors"
                 href="tel:+33189452000"
               >
-                <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
+                <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
                   support_agent
                 </span>
                 Expert Support: +33 1 89 45 20 00
@@ -683,7 +683,7 @@ export function AutoPartsStorefront({
         {/* Navigation Bar */}
         <div className="border-t border-slate-700/60 hidden md:block">
           <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop">
-            <nav className="flex items-center gap-space-xl h-11">
+            <nav className="flex items-center justify-center gap-space-xl h-11">
               <a
                 aria-current="page"
                 className="uppercase tracking-wider transition-colors flex items-center h-full border-b-2 border-[#8270F5] text-white font-bold text-xs font-label-caps"
@@ -737,29 +737,27 @@ export function AutoPartsStorefront({
             <div
               className={`relative w-full min-h-[640px] flex items-center justify-center py-14 md:py-20 overflow-hidden ${darkMode
                 ? "bg-[#09090B]"
-                : "bg-gradient-to-b from-[#F4F6FF] via-[#F8FAFC] to-[#FFFFFF]"
+                : "bg-[#F8FAFC]"
                 }`}
             >
               <div className="absolute inset-0 z-0 pointer-events-none">
                 <Image
-                  src={HERO_IMAGE}
+                  src={darkMode ? HERO_IMAGE : "/hero-light.jpg"}
                   alt="High Performance Vehicle"
                   fill
                   priority
                   sizes="100vw"
-                  className={`object-cover object-center ${darkMode
-                    ? "opacity-55 brightness-110 contrast-110"
-                    : "opacity-10 brightness-110 saturate-50"
+                  className={`object-cover ${darkMode
+                    ? "object-center opacity-55 brightness-110 contrast-110"
+                    : "object-right-bottom opacity-95"
                     }`}
                 />
                 {darkMode ? (
                   <div className="absolute inset-0 bg-[#09090B]/55" />
                 ) : (
                   <>
-                    <div className="absolute inset-0 hero-engineering-grid" />
-                    <div className="absolute -top-28 left-1/4 w-[480px] h-[480px] rounded-full bg-[#8270F5]/20 blur-3xl" />
-                    <div className="absolute -bottom-32 right-1/4 w-[440px] h-[440px] rounded-full bg-[#11B7A3]/18 blur-3xl" />
-                    <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(255,255,255,0.68)_0%,rgba(248,250,252,0.22)_68%,transparent_100%)]" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-white/25 to-white/5" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-[#F8FAFC]/65 via-transparent to-transparent" />
                   </>
                 )}
               </div>
@@ -787,15 +785,15 @@ export function AutoPartsStorefront({
                 {/* Vehicle Search Panel */}
                 <div
                   className={`w-full max-w-6xl mt-2 rounded-2xl border p-7 md:p-10 text-left ${darkMode
-                    ? "bg-[#141417] border-[#27272A] shadow-xl"
-                    : "bg-white border-slate-200 shadow-[0_20px_50px_rgba(2,36,87,0.08)]"
+                    ? "bg-[#141417]/75 border-[#27272A] shadow-xl"
+                    : "bg-white/90 border-slate-200/80 shadow-[0_20px_50px_rgba(2,36,87,0.08)]"
                     }`}
                 >
                   <div
-                    className={`flex flex-wrap items-center justify-between gap-4 mb-8 pb-6 border-b ${darkMode ? "border-[#27272A]" : "border-[#E2E8F0]"
+                    className={`flex flex-wrap items-center justify-center gap-4 mb-8 pb-6 border-b ${darkMode ? "border-[#27272A]" : "border-[#E2E8F0]"
                       }`}
                   >
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center justify-center gap-3">
                       <button
                         type="button"
                         onClick={() => setVehicleTab("car")}
@@ -1047,19 +1045,19 @@ export function AutoPartsStorefront({
                     }`}
                 >
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
+                    <span className="material-symbols-outlined text-[#11B7A3] text-[16px]">
                       verified
                     </span>
                     Manufacturer Warranty
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
+                    <span className="material-symbols-outlined text-[#11B7A3] text-[16px]">
                       bolt
                     </span>
                     24h Express Dispatch
                   </span>
                   <span className="flex items-center gap-1.5">
-                    <span className="material-symbols-outlined text-[#8270F5] text-[16px]">
+                    <span className="material-symbols-outlined text-[#11B7A3] text-[16px]">
                       published_with_changes
                     </span>
                     30-Day Returns
@@ -1371,7 +1369,7 @@ export function AutoPartsStorefront({
                 </div>
                 <div className="pt-space-lg relative z-10">
                   <a
-                    className="h-11 px-space-md bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
+                    className="h-11 px-space-md bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
                     href="#workshop"
                   >
                     <span>View Service Bundles</span>
@@ -1399,7 +1397,7 @@ export function AutoPartsStorefront({
                 </div>
                 <div className="pt-space-lg relative z-10">
                   <a
-                    className="h-11 px-space-md bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
+                    className="h-11 px-space-md bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider inline-flex items-center gap-2 transition-colors font-semibold rounded-lg"
                     href="#catalogue"
                   >
                     <span>Upgrade Braking Systems</span>
@@ -1435,7 +1433,7 @@ export function AutoPartsStorefront({
                     key={item.title}
                     className="trust-pillar-card bg-[#F7F8FC] border border-slate-200 p-space-md rounded-lg flex flex-col space-y-space-xs shadow-sm"
                   >
-                    <div className="w-10 h-10 rounded bg-[#8270F5] text-white flex items-center justify-center mb-1">
+                    <div className="w-10 h-10 rounded bg-[#11B7A3] text-white flex items-center justify-center mb-1">
                       <span className="material-symbols-outlined text-[20px]">
                         {item.icon}
                       </span>
@@ -1539,8 +1537,8 @@ export function AutoPartsStorefront({
           >
             <div className="bg-[#011B43] text-white rounded-2xl p-space-xl relative overflow-hidden shadow-xl border border-slate-700">
               <div className="max-w-2xl relative z-10 space-y-space-md">
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#062B66] rounded-lg text-blue-300 font-label-caps text-[11px] uppercase tracking-wider border border-slate-700">
-                  <span className="w-2 h-2 rounded-full bg-[#8270F5]" />
+                <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#062B66] rounded-lg text-[#11B7A3] font-label-caps text-[11px] uppercase tracking-wider border border-slate-700">
+                  <span className="w-2 h-2 rounded-full bg-[#11B7A3]" />
                   Privileges &amp; Technical Bulletins
                 </div>
                 <h2 className="font-headline-lg text-3xl text-white font-bold tracking-tight">
@@ -1575,7 +1573,7 @@ export function AutoPartsStorefront({
                       type="email"
                     />
                     <button
-                      className="h-12 px-space-lg bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm font-semibold rounded-lg cursor-pointer"
+                      className="h-12 px-space-lg bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2 whitespace-nowrap shadow-sm font-semibold rounded-lg cursor-pointer"
                       type="submit"
                     >
                       <span>Join the Circle</span>
@@ -1619,11 +1617,11 @@ export function AutoPartsStorefront({
               </p>
               <div className="flex items-center gap-space-sm pt-space-xs">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#8270F5]" />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#11B7A3]" />
                   100% OEM Certified
                 </span>
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="material-symbols-outlined text-[13px] text-[#8270F5]">
+                  <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
                     lock
                   </span>
                   VIN &amp; SIV Verified
@@ -1703,7 +1701,7 @@ export function AutoPartsStorefront({
                 <button
                   type="button"
                   onClick={() => setNewsletterSubscribed(true)}
-                  className="w-full h-10 bg-[#8270F5] hover:bg-blue-600 text-white font-label-caps text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-space-xs font-semibold cursor-pointer"
+                  className="w-full h-10 bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider rounded-lg transition-colors flex items-center justify-center gap-space-xs font-semibold cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[16px]">
                     send
@@ -1717,7 +1715,7 @@ export function AutoPartsStorefront({
           <div className="pt-space-lg flex flex-col xl:flex-row items-center justify-between gap-4 text-sm text-slate-400">
             <div className="flex flex-wrap items-center justify-center xl:justify-start gap-x-2.5 gap-y-1.5 font-label-caps text-[10px] sm:text-[11px] uppercase tracking-wider text-slate-400">
               <span className="flex items-center gap-1 text-slate-300 whitespace-nowrap">
-                <span className="material-symbols-outlined text-[14px] text-[#8270F5]">
+                <span className="material-symbols-outlined text-[14px] text-[#11B7A3]">
                   verified_user
                 </span>
                 100% SSL Secure Checkout

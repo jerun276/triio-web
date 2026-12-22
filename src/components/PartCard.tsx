@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Part } from "@/data/parts";
 import { PartImage } from "./PartImage";
 
@@ -32,36 +32,7 @@ export function PartCard({
   onQuickView,
   onAddToCart,
 }: PartCardProps) {
-  const cardRef = useRef<HTMLDivElement>(null);
-  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50, active: false });
   const [copied, setCopied] = useState(false);
-
-  function handleMouseMove(e: React.MouseEvent<HTMLDivElement>) {
-    const el = cardRef.current;
-    if (!el) return;
-    if (
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      window.matchMedia("(hover: none)").matches
-    ) {
-      return;
-    }
-    const rect = el.getBoundingClientRect();
-    const x = e.clientX - rect.left;
-    const y = e.clientY - rect.top;
-    const rx = ((y / rect.height) - 0.5) * -7;
-    const ry = ((x / rect.width) - 0.5) * 7;
-    setTilt({
-      rx,
-      ry,
-      gx: (x / rect.width) * 100,
-      gy: (y / rect.height) * 100,
-      active: true,
-    });
-  }
-
-  function handleMouseLeave() {
-    setTilt((prev) => ({ ...prev, rx: 0, ry: 0, active: false }));
-  }
 
   function handleCopyOem(e: React.MouseEvent) {
     e.stopPropagation();
@@ -83,32 +54,12 @@ export function PartCard({
 
   return (
     <div
-      ref={cardRef}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={
-        tilt.active
-          ? {
-              transform: `perspective(800px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
-              transition: "transform 0.16s ease-out, box-shadow 0.2s ease",
-            }
-          : { transition: "box-shadow 0.2s ease" }
-      }
-      className={`bg-white border border-slate-200 rounded-xl p-2.5 sm:p-space-md shadow-sm hover:shadow-lg relative group overflow-hidden ${
+      className={`bg-white border border-slate-200 rounded-xl p-2.5 sm:p-space-md shadow-sm transition-all duration-200 ease-out hover:-translate-y-1.5 hover:shadow-lg hover:border-[#11B7A3]/50 relative group overflow-hidden ${
         isList
           ? "flex flex-col sm:flex-row gap-space-md items-stretch"
           : "flex flex-col justify-between"
       }`}
     >
-      {/* Cursor-following spotlight glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 transition-opacity duration-200 z-0"
-        style={{
-          opacity: tilt.active ? 1 : 0,
-          background: `radial-gradient(260px circle at ${tilt.gx}% ${tilt.gy}%, rgba(130, 112, 245, 0.14), transparent 65%)`,
-        }}
-      />
 
       {part.discountPercent !== undefined && (
         <div className="absolute top-3 left-3 z-20 bg-[#8270F5] text-white font-label-caps text-[10px] font-bold px-2 py-0.5 rounded uppercase">
@@ -273,8 +224,8 @@ export function PartCard({
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-emerald-500 mb-2 sm:mb-space-sm font-medium">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            <div className="flex items-center gap-1 text-[10px] sm:text-[11px] font-label-caps text-[#11B7A3] mb-2 sm:mb-space-sm font-medium">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#11B7A3]" />
               <span className="truncate">In stock • {part.dispatchTime}</span>
             </div>
           </div>
@@ -286,9 +237,20 @@ export function PartCard({
               isList ? "px-5" : "w-full"
             }`}
           >
-            <span className="material-symbols-outlined text-[17px]">
-              add_shopping_cart
-            </span>
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="w-4 h-4 shrink-0"
+            >
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+              <path d="M3 6h18" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
             <span>Add to Cart</span>
           </button>
         </div>

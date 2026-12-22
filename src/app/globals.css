@@ -13,6 +13,7 @@
   --color-primary: #8270F5;
   --color-primary-hover: #6D5AE6;
   --color-accent: #11B7A3;
+  --color-accent-hover: #0E9F8E;
   --color-on-surface: #022457;
   --color-on-surface-variant: #475569;
   --color-secondary: #64748B;
@@ -31,7 +32,7 @@
 
   /* Typography */
   --font-sans: var(--font-dm-sans), "DM Sans", sans-serif;
-  --font-headline: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  --font-headline: var(--font-plus-jakarta), "Plus Jakarta Sans", sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", monospace;
 }
 
@@ -57,7 +58,8 @@
 .font-headline-lg,
 .font-headline-md,
 .font-headline-sm {
-  font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
+  font-family: var(--font-plus-jakarta), "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
 }
 
 .font-display-hero {
@@ -104,20 +106,27 @@
   position: relative;
   overflow: hidden;
   border-radius: 9999px !important;
-  background: #8270F5;
+  background: #11B7A3;
   color: #ffffff !important;
-  border: 1px solid #8270F5;
-  box-shadow: 0 4px 12px rgba(130, 112, 245, 0.28);
+  border: 1px solid #11B7A3;
+  box-shadow: 0 4px 12px rgba(17, 183, 163, 0.28);
   transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
 }
 
-.liquid-glass-btn:hover,
-.liquid-glass-btn-primary:hover {
+.liquid-glass-btn:hover {
   transform: translateY(-1px);
   color: #ffffff !important;
   border-color: #6D5AE6;
   background: #6D5AE6;
-  box-shadow: 0 8px 20px rgba(130, 112, 245, 0.32);
+  box-shadow: 0 8px 20px rgba(130, 112, 245, 0.28);
+}
+
+.liquid-glass-btn-primary:hover {
+  transform: translateY(-1px);
+  color: #ffffff !important;
+  border-color: #0E9F8E;
+  background: #0E9F8E;
+  box-shadow: 0 8px 20px rgba(17, 183, 163, 0.34);
 }
 
 .liquid-glass-btn:active,
@@ -291,9 +300,14 @@ html.dark .liquid-glass-btn {
 }
 
 html.dark .liquid-glass-btn-primary {
-  background: #8270F5;
-  border-color: #8270F5;
+  background: #11B7A3;
+  border-color: #11B7A3;
   color: #ffffff !important;
+}
+
+html.dark .liquid-glass-btn-primary:hover {
+  background: #0E9F8E;
+  border-color: #0E9F8E;
 }
 
 html.dark .skeleton-shimmer {
