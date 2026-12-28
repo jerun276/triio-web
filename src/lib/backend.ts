@@ -152,8 +152,13 @@ export async function backendFetch(
   init: RequestInit = {}
 ): Promise<Response> {
   const url = `${getBackendApiUrl()}${path.startsWith("/") ? path : `/${path}`}`;
-  return fetch(url, {
-    ...init,
-    cache: "no-store",
-  });
+  try {
+    return await fetch(url, {
+      ...init,
+      cache: "no-store",
+    });
+  } catch {
+    const { handleMockBackendFetch } = await import("./mock-backend");
+    return handleMockBackendFetch(path, init);
+  }
 }

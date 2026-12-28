@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { SubpageHeader } from "./SubpageHeader";
 
 interface OrderItem {
   listing_id: string;
@@ -50,11 +51,11 @@ interface ShipmentTracking {
 }
 
 const STATUS_COLORS: Record<string, string> = {
-  pending_payment: "bg-amber-500/15 text-amber-300 border-amber-500/30",
-  paid: "bg-blue-500/15 text-blue-300 border-blue-500/30",
-  shipped: "bg-indigo-500/15 text-indigo-300 border-indigo-500/30",
-  delivered: "bg-emerald-500/15 text-emerald-300 border-emerald-500/30",
-  cancelled: "bg-rose-500/15 text-rose-300 border-rose-500/30",
+  pending_payment: "bg-amber-50 text-amber-700 border-amber-200",
+  paid: "bg-blue-50 text-blue-700 border-blue-200",
+  shipped: "bg-[#F0EDFF] text-[#6954D9] border-[#8270F5]/30",
+  delivered: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  cancelled: "bg-rose-50 text-rose-700 border-rose-200",
 };
 
 function formatPrice(cents: number, currency: string) {
@@ -180,59 +181,55 @@ export function OrdersClient() {
   }
 
   return (
-    <div className="min-h-screen bg-[#022457] text-slate-100">
-      <header className="border-b border-slate-800 bg-[#022457]">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between">
-          <Link
-            href="/"
-            className="text-sm font-semibold text-slate-200 hover:text-white flex items-center gap-2"
-          >
-            <span className="material-symbols-outlined text-[18px] text-[#8270F5]">
-              arrow_back
-            </span>
-            Back to Storefront
-          </Link>
-          <h1 className="text-base font-bold tracking-wide uppercase">
-            My Orders
-          </h1>
+    <div className="min-h-screen bg-[#F8FAFC] text-[#022457]">
+      <SubpageHeader active="orders" />
+
+      <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center px-2.5 py-1 rounded bg-[#F0EDFF] border border-[#8270F5]/30 text-[#6954D9] font-label-caps text-[11px] uppercase tracking-widest font-semibold mb-1.5">
+              ORDER MANAGEMENT
+            </div>
+            <h1 className="font-headline-lg text-3xl font-bold text-[#022457] tracking-tight">
+              My Orders
+            </h1>
+          </div>
           <div className="flex items-center gap-2">
             <Link
               href="/account"
-              className="text-xs px-3 py-1.5 rounded-lg border border-slate-700 hover:border-[#8270F5]"
+              className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 hover:border-[#8270F5] text-xs font-label-caps uppercase text-slate-700 flex items-center"
             >
               Disputes &amp; Inbox
             </Link>
             <button
               type="button"
               onClick={() => void refreshOrders()}
-              className="text-xs px-3 py-1.5 rounded-lg border border-slate-700 hover:border-[#8270F5] cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-white border border-slate-200 hover:border-[#11B7A3] text-xs font-label-caps uppercase text-slate-700 cursor-pointer"
             >
               Refresh
             </button>
           </div>
         </div>
-      </header>
 
-      <main className="max-w-5xl mx-auto px-4 py-8 space-y-6">
         {error && (
-          <div className="p-4 rounded-lg border border-rose-500/40 bg-rose-500/10 text-rose-200 text-sm">
+          <div className="p-4 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-sm">
             {error}
           </div>
         )}
         {disputeMessage && (
-          <div className="p-4 rounded-lg border border-emerald-500/40 bg-emerald-500/10 text-emerald-200 text-sm">
+          <div className="p-4 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-sm">
             {disputeMessage}
           </div>
         )}
 
         {loading ? (
-          <p className="text-slate-400 text-sm">Loading orders...</p>
+          <p className="text-slate-500 text-sm font-label-caps">Loading orders...</p>
         ) : orders.length === 0 && !error ? (
-          <div className="p-8 rounded-xl border border-slate-800 bg-[#011B43] text-center space-y-3">
-            <p className="text-slate-300">You have no orders yet.</p>
+          <div className="p-10 rounded-xl border border-slate-200 bg-white text-center space-y-3 shadow-sm">
+            <p className="text-slate-600">You have no orders yet.</p>
             <Link
               href="/"
-              className="inline-block px-4 py-2 rounded-lg bg-[#8270F5] text-white text-sm font-semibold"
+              className="inline-block px-5 py-2.5 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider font-semibold"
             >
               Browse parts
             </Link>
@@ -244,29 +241,30 @@ export function OrdersClient() {
               const payUrl = paymentLinks[order.id];
               const badgeClass =
                 STATUS_COLORS[order.status] ??
-                "bg-slate-700 text-slate-200 border-slate-600";
+                "bg-slate-100 text-slate-700 border-slate-200";
 
               return (
                 <article
                   key={order.id}
-                  className="rounded-xl border border-slate-800 bg-[#011B43] p-5 space-y-4"
+                  className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4 shadow-sm"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-700/60 pb-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
                     <div>
-                      <div className="text-xs text-slate-400">
-                        Order <code className="text-slate-200">{order.id}</code>
+                      <div className="font-label-caps text-xs text-slate-500">
+                        Order{" "}
+                        <code className="font-bold text-[#022457]">{order.id}</code>
                       </div>
-                      <div className="text-xs text-slate-400 mt-0.5">
+                      <div className="text-xs text-slate-500 mt-0.5">
                         Placed {new Date(order.created_at).toLocaleString()}
                       </div>
                     </div>
                     <div className="flex items-center gap-3">
                       <span
-                        className={`text-xs font-semibold px-2.5 py-1 rounded-full border ${badgeClass}`}
+                        className={`font-label-caps text-[11px] uppercase font-semibold px-2.5 py-1 rounded-full border ${badgeClass}`}
                       >
                         {order.status.replaceAll("_", " ")}
                       </span>
-                      <span className="text-base font-bold text-white">
+                      <span className="font-headline-md text-lg font-bold text-[#022457]">
                         {formatPrice(order.total_cents, order.currency)}
                       </span>
                     </div>
@@ -276,42 +274,46 @@ export function OrdersClient() {
                     {order.items.map((item) => (
                       <li
                         key={item.listing_id}
-                        className="flex justify-between text-slate-200"
+                        className="flex justify-between text-[#022457] font-medium"
                       >
                         <span>{item.title}</span>
-                        <span>{formatPrice(item.price_cents, order.currency)}</span>
+                        <span className="font-label-caps text-xs font-semibold">
+                          {formatPrice(item.price_cents, order.currency)}
+                        </span>
                       </li>
                     ))}
                   </ul>
 
                   {order.discount_cents > 0 && (
-                    <div className="text-xs text-emerald-400">
+                    <div className="font-label-caps text-xs text-[#11B7A3] font-semibold">
                       Discount ({order.discount_code}): -
                       {formatPrice(order.discount_cents, order.currency)}
                     </div>
                   )}
 
-                  <div className="text-xs text-slate-400">
+                  <div className="text-xs text-slate-500">
                     Ship to: {order.shipping_address.name}, {order.shipping_address.line1},{" "}
                     {order.shipping_address.postal_code} {order.shipping_address.city} (
                     {order.shipping_address.country})
                   </div>
 
                   {order.tracking_number && (
-                    <div className="text-xs text-slate-300">
+                    <div className="text-xs text-slate-600">
                       Tracking #:{" "}
-                      <code className="text-blue-300">{order.tracking_number}</code>
+                      <code className="font-label-caps font-semibold text-[#8270F5]">
+                        {order.tracking_number}
+                      </code>
                     </div>
                   )}
 
                   {payUrl && (
-                    <div className="p-3 rounded-lg bg-blue-500/10 border border-blue-500/30 text-xs flex items-center justify-between gap-2">
+                    <div className="p-3 rounded-lg bg-blue-50 border border-blue-200 text-xs flex items-center justify-between gap-2 text-[#022457]">
                       <span>Checkout session ready:</span>
                       <a
                         href={payUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-blue-300 underline font-semibold"
+                        className="text-[#8270F5] underline font-semibold"
                       >
                         Complete payment
                       </a>
@@ -319,20 +321,20 @@ export function OrdersClient() {
                   )}
 
                   {tracking && (
-                    <div className="p-3 rounded-lg bg-[#022457] border border-slate-700 space-y-2 text-xs">
-                      <div className="font-semibold text-slate-200">
+                    <div className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2 text-xs">
+                      <div className="font-label-caps font-semibold text-[#022457]">
                         {tracking.carrier} — {tracking.status} ({tracking.tracking_number})
                       </div>
                       {tracking.events.length === 0 ? (
-                        <div className="text-slate-400">No carrier events yet.</div>
+                        <div className="text-slate-500">No carrier events yet.</div>
                       ) : (
-                        <ul className="space-y-1 text-slate-300">
+                        <ul className="space-y-1.5 text-slate-600">
                           {tracking.events.map((ev, idx) => (
                             <li key={idx}>
-                              <span className="text-slate-400">
+                              <span className="text-slate-500 font-label-caps text-[11px]">
                                 {new Date(ev.occurred_at).toLocaleString()}
                               </span>{" "}
-                              — <strong>{ev.type}</strong>
+                              — <strong className="text-[#022457]">{ev.type}</strong>
                               {ev.description ? `: ${ev.description}` : ""}
                             </li>
                           ))}
@@ -348,7 +350,7 @@ export function OrdersClient() {
                           type="button"
                           disabled={busyId === order.id}
                           onClick={() => void handlePay(order.id)}
-                          className="px-3 py-1.5 rounded-lg bg-[#8270F5] hover:bg-blue-600 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="px-4 py-2 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase font-semibold cursor-pointer disabled:opacity-50"
                         >
                           Pay now
                         </button>
@@ -356,7 +358,7 @@ export function OrdersClient() {
                           type="button"
                           disabled={busyId === order.id}
                           onClick={() => void handleAction(order.id, "cancel")}
-                          className="px-3 py-1.5 rounded-lg border border-rose-500/40 text-rose-300 hover:bg-rose-500/10 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                          className="px-4 py-2 rounded-full border border-rose-300 text-rose-600 hover:bg-rose-50 font-label-caps text-xs uppercase font-semibold cursor-pointer disabled:opacity-50"
                         >
                           Cancel order
                         </button>
@@ -369,7 +371,7 @@ export function OrdersClient() {
                           type="button"
                           disabled={busyId === order.id}
                           onClick={() => void handleTracking(order.id)}
-                          className="px-3 py-1.5 rounded-lg border border-slate-700 hover:border-[#8270F5] text-slate-200 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-full border border-slate-300 bg-[#F8FAFC] hover:border-[#8270F5] text-[#022457] font-label-caps text-xs uppercase font-semibold cursor-pointer"
                         >
                           View tracking
                         </button>
@@ -380,7 +382,7 @@ export function OrdersClient() {
                         type="button"
                         disabled={busyId === order.id}
                         onClick={() => void handleAction(order.id, "confirm-delivery")}
-                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        className="px-4 py-2 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase font-semibold cursor-pointer disabled:opacity-50"
                       >
                         Confirm delivery
                       </button>
@@ -394,7 +396,7 @@ export function OrdersClient() {
                             setReviewOrderId(reviewOrderId === order.id ? null : order.id);
                             setDisputeMessage(null);
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[#8270F5] hover:bg-blue-600 text-white text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase font-semibold cursor-pointer"
                         >
                           Leave review
                         </button>
@@ -404,7 +406,7 @@ export function OrdersClient() {
                             setDisputeOrderId(disputeOrderId === order.id ? null : order.id);
                             setDisputeMessage(null);
                           }}
-                          className="px-3 py-1.5 rounded-lg border border-amber-500/40 text-amber-300 hover:bg-amber-500/10 text-xs font-semibold cursor-pointer"
+                          className="px-4 py-2 rounded-full border border-amber-300 bg-amber-50 text-amber-700 hover:border-amber-400 font-label-caps text-xs uppercase font-semibold cursor-pointer"
                         >
                           Open dispute
                         </button>
@@ -414,7 +416,7 @@ export function OrdersClient() {
 
                   {reviewOrderId === order.id && (
                     <form
-                      className="p-3 rounded-lg bg-[#022457] border border-slate-700 space-y-2 text-xs"
+                      className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5 text-xs"
                       onSubmit={(e) => {
                         e.preventDefault();
                         setBusyId(order.id);
@@ -443,7 +445,7 @@ export function OrdersClient() {
                       <select
                         value={reviewRating}
                         onChange={(e) => setReviewRating(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded bg-[#011B43] border border-slate-700"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-[#022457]"
                       >
                         <option value="5">5 Stars — Excellent</option>
                         <option value="4">4 Stars — Good</option>
@@ -457,12 +459,12 @@ export function OrdersClient() {
                         placeholder="Share your experience with this part..."
                         value={reviewComment}
                         onChange={(e) => setReviewComment(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded bg-[#011B43] border border-slate-700"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-[#022457]"
                       />
                       <button
                         type="submit"
                         disabled={busyId === order.id}
-                        className="px-3 py-1.5 rounded bg-[#8270F5] text-white font-semibold cursor-pointer"
+                        className="px-4 py-2 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps uppercase font-semibold cursor-pointer"
                       >
                         Submit review
                       </button>
@@ -471,7 +473,7 @@ export function OrdersClient() {
 
                   {disputeOrderId === order.id && (
                     <form
-                      className="p-3 rounded-lg bg-[#022457] border border-slate-700 space-y-2 text-xs"
+                      className="p-4 rounded-xl bg-[#F8FAFC] border border-slate-200 space-y-2.5 text-xs"
                       onSubmit={(e) => {
                         e.preventDefault();
                         setBusyId(order.id);
@@ -500,7 +502,7 @@ export function OrdersClient() {
                       <select
                         value={disputeReason}
                         onChange={(e) => setDisputeReason(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded bg-[#011B43] border border-slate-700"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-[#022457]"
                       >
                         <option value="not_as_described">Not as described</option>
                         <option value="wrong_part_fit">Wrong part fit</option>
@@ -514,12 +516,12 @@ export function OrdersClient() {
                         placeholder="Describe the issue..."
                         value={disputeDesc}
                         onChange={(e) => setDisputeDesc(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded bg-[#011B43] border border-slate-700"
+                        className="w-full px-3 py-2 rounded-lg bg-white border border-slate-200 text-[#022457]"
                       />
                       <button
                         type="submit"
                         disabled={busyId === order.id}
-                        className="px-3 py-1.5 rounded bg-[#8270F5] text-white font-semibold cursor-pointer"
+                        className="px-4 py-2 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps uppercase font-semibold cursor-pointer"
                       >
                         Submit dispute
                       </button>

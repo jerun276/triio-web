@@ -1615,13 +1615,15 @@ export function AutoPartsStorefront({
                 tier-one automotive manufacturers. Dedicated to precision
                 engineering and road reliability.
               </p>
-              <div className="flex items-center gap-space-sm pt-space-xs">
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#11B7A3]" />
+              <div className="flex flex-wrap items-center gap-space-sm pt-space-xs">
+                <span className="inline-flex items-center gap-1.5 h-7 px-3 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] leading-none uppercase tracking-wider rounded-lg">
+                  <span className="material-symbols-outlined text-[14px] leading-none text-[#11B7A3]">
+                    verified
+                  </span>
                   100% OEM Certified
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] uppercase tracking-wider rounded-lg">
-                  <span className="material-symbols-outlined text-[13px] text-[#11B7A3]">
+                <span className="inline-flex items-center gap-1.5 h-7 px-3 bg-[#022457] border border-slate-700 text-slate-200 font-label-caps text-[11px] leading-none uppercase tracking-wider rounded-lg">
+                  <span className="material-symbols-outlined text-[14px] leading-none text-[#11B7A3]">
                     lock
                   </span>
                   VIN &amp; SIV Verified

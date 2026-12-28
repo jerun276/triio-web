@@ -113,6 +113,37 @@ export function AuthModal({ open, onClose, onAuthenticated }: AuthModalProps) {
             </button>
           </div>
 
+          <button
+            type="button"
+            disabled={loading}
+            onClick={async () => {
+              setLoading(true);
+              setError(null);
+              try {
+                const res = await fetch("/api/auth/login", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    email: "demo@thriio-parts.fr",
+                    password: "demo-password",
+                  }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (res.ok && data.user) {
+                  onAuthenticated(data.user);
+                  onClose();
+                } else {
+                  setError(data.error || "Demo sign-in failed");
+                }
+              } finally {
+                setLoading(false);
+              }
+            }}
+            className="w-full h-10 rounded-lg border border-[#11B7A3] bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-[11px] uppercase tracking-wider font-semibold transition-colors cursor-pointer"
+          >
+            Quick Demo Sign-In (Buyer + Seller Access)
+          </button>
+
           {error && (
             <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">
               {error}
