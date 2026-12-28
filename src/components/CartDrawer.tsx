@@ -135,7 +135,7 @@ export function CartDrawer({
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex justify-end bg-[#022457]/70 backdrop-blur-sm"
+      className="fixed inset-0 z-[100] flex justify-end bg-[#022457]/70"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
