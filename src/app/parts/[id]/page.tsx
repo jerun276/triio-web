@@ -68,7 +68,7 @@ async function PartLoader(props: { params: Promise<{ id: string }> }) {
       <main className="max-w-5xl mx-auto px-4 py-8">
         <div className="mb-6">
           <Link
-            href="/"
+            href="/shop"
             className="inline-flex items-center gap-1.5 font-label-caps text-xs uppercase tracking-wider text-slate-600 hover:text-[#11B7A3] transition-colors"
           >
             <span className="material-symbols-outlined text-[16px]">arrow_back</span>
@@ -174,7 +174,7 @@ async function PartLoader(props: { params: Promise<{ id: string }> }) {
             )}
 
             <Link
-              href="/"
+              href="/shop"
               className="inline-flex items-center justify-center gap-2 w-full h-12 rounded-full bg-[#11B7A3] hover:bg-[#0E9F8E] text-white font-label-caps text-xs uppercase tracking-wider font-semibold shadow-sm transition-colors"
             >
               Buy on Storefront

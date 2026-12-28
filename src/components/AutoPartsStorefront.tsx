@@ -537,14 +537,14 @@ export function AutoPartsStorefront({
         {/* Main Header Bar */}
         <div className="max-w-[1440px] mx-auto px-margin-mobile md:px-margin-tablet lg:px-margin-desktop h-16 flex items-center justify-between gap-2 sm:gap-space-lg text-white">
           <div className="flex items-center gap-2 sm:gap-space-lg min-w-0">
-            <a className="flex items-center gap-2 sm:gap-space-sm group" href="#">
+            <Link className="flex items-center gap-2 sm:gap-space-sm group" href="/">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/triio-logo-dark.svg"
                 alt="Thriio Parts"
                 className="h-8 sm:h-9 w-auto object-contain"
               />
-            </a>
+            </Link>
           </div>
 
           <form

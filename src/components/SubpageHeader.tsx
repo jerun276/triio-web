@@ -9,7 +9,8 @@ interface SubpageHeaderProps {
 }
 
 const NAV_ITEMS = [
-  { id: "storefront", href: "/", label: "Storefront", icon: "home" },
+  { id: "home", href: "/", label: "Thriio", icon: "auto_awesome" },
+  { id: "storefront", href: "/shop", label: "Marketplace", icon: "directions_car" },
   { id: "orders", href: "/orders", label: "Orders", icon: "receipt_long" },
   { id: "account", href: "/account", label: "Account", icon: "inbox" },
   { id: "seller", href: "/seller", label: "Seller", icon: "storefront" },
