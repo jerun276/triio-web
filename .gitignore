@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local client docs & planning notes
+/THRIIO_PLATFORM_OVERVIEW_FOR_LANDING_PAGE.md
+/THRIIO-PLATFORM-OVERVIEW.md
+/docs/Thriio-Client-Onboarding-Form.pdf

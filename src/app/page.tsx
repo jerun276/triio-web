@@ -1,9 +1,9 @@
 import { ThriioLandingPage } from "@/components/ThriioLandingPage";
 
 export const metadata = {
-  title: "Thriio — Automotive Parts, AI Fitment & European Workshop Platform",
+  title: "Thriio — Car parts, repair quotes and car rentals",
   description:
-    "Thriio unites drivers, certified workshops, and OEM suppliers with verified automotive parts, VIN fitment intelligence, and 24/48h European express dispatch.",
+    "Buy car parts, compare repair quotes from verified garages, or rent a car with Thriio.",
 };
 
 export default function Home() {
